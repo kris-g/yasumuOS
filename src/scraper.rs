@@ -363,12 +363,50 @@ fn fetch_system_index<'a>(
     cache.get(repo_name).map(|v| v.as_slice()).unwrap_or(&[])
 }
 
+/// Libretro Thumbnails stores duplicate covers as git symlinks. Fetched raw, a
+/// symlink is a short text file holding the target's name
+/// (`Final Fantasy VII (Europe).png`), so read it as one.
+fn symlink_target(downloaded: &[u8]) -> Option<String> {
+    if downloaded.len() > 512 {
+        return None;
+    }
+    let text = std::str::from_utf8(downloaded).ok()?.trim();
+    let is_name = text.to_ascii_lowercase().ends_with(".png")
+        && !text.contains(['\n', '/', '\\'])
+        && !text.starts_with('.');
+    is_name.then(|| text.to_string())
+}
+
 fn download_and_resize_cover(
     repo_name: &str,
     remote_filename: &str,
     tmp_path: &Path,
     dest_path: &Path,
 ) -> bool {
+    // Follow a symlink or two (see `symlink_target`).
+    let mut name = remote_filename.to_string();
+    for _ in 0..3 {
+        match download_cover_once(repo_name, &name, tmp_path, dest_path) {
+            Download::Saved => return true,
+            Download::Failed => return false,
+            Download::Symlink(target) => name = target,
+        }
+    }
+    false
+}
+
+enum Download {
+    Saved,
+    Failed,
+    Symlink(String),
+}
+
+fn download_cover_once(
+    repo_name: &str,
+    remote_filename: &str,
+    tmp_path: &Path,
+    dest_path: &Path,
+) -> Download {
     let file_enc = encode_path_segment(remote_filename);
     let url = format!(
         "https://raw.githubusercontent.com/libretro-thumbnails/{}/master/Named_Boxarts/{}",
@@ -387,19 +425,21 @@ fn download_and_resize_cover(
         ])
         .status();
 
+    let mut result = Download::Failed;
     if let Ok(st) = status {
         if st.success() && tmp_path.is_file() {
             if let Ok(img) = image::open(tmp_path) {
                 let resized = img.resize(220, 220, FilterType::Triangle);
                 if resized.save(dest_path).is_ok() {
-                    let _ = fs::remove_file(tmp_path);
-                    return true;
+                    result = Download::Saved;
                 }
+            } else if let Some(target) = fs::read(tmp_path).ok().and_then(|b| symlink_target(&b)) {
+                result = Download::Symlink(target);
             }
             let _ = fs::remove_file(tmp_path);
         }
     }
-    false
+    result
 }
 
 /// Attempts to download and resize box art for a single game into `<rom_dir>/Imgs/<stem>.png`.
@@ -510,6 +550,21 @@ mod tests {
             allowed: true,
             box_art_path: None,
         }
+    }
+
+    #[test]
+    fn follows_libretro_symlinks() {
+        assert_eq!(
+            symlink_target(b"Final Fantasy VII (Europe).png"),
+            Some("Final Fantasy VII (Europe).png".to_string())
+        );
+        assert_eq!(
+            symlink_target(b"Tetris (World).png\n"),
+            Some("Tetris (World).png".to_string())
+        );
+        assert_eq!(symlink_target(b"\x89PNG\r\n\x1a\n"), None);
+        assert_eq!(symlink_target(b"../../etc/passwd.png"), None);
+        assert_eq!(symlink_target(b"404: Not Found"), None);
     }
 
     #[test]
