@@ -15,6 +15,8 @@ jobs:
       SDL_AUDIODRIVER: dummy
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Install SDL2 dev libraries
         run: |
           sudo apt-get update
@@ -22,8 +24,12 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
       - name: Run unit & end-to-end integration tests
+        env:
+          YASUMU_RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
         run: cargo test --all-targets
       - name: Generate boot splash with current version stamp
+        env:
+          YASUMU_RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
         run: cargo run -- generate-splash dist/bootlogo.bmp
       - name: Upload generated boot splash
         uses: actions/upload-artifact@v4
@@ -37,6 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Download generated boot splash
         uses: actions/download-artifact@v4
         with:
@@ -62,6 +70,7 @@ jobs:
           PKG_CONFIG_ALLOW_CROSS: "1"
           PKG_CONFIG_PATH: /usr/lib/aarch64-linux-gnu/pkgconfig
           QUOS_SDL2_LIB_DIR: /usr/lib/aarch64-linux-gnu
+          YASUMU_RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
         run: cargo build --release --target aarch64-unknown-linux-gnu
       - name: Package muOS .muxapp & tarball
         run: ./scripts/package-release.sh target/aarch64-unknown-linux-gnu/release/yasumu dist/bootlogo.bmp
@@ -72,6 +81,7 @@ jobs:
           path: |
             dist/yasumuOS.muxapp
             dist/yasumuOS-installer.tar.gz
+            dist/SHA256SUMS
 
   release:
     name: Publish GitHub Release
@@ -94,5 +104,6 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             dist/yasumuOS.muxapp \
             dist/yasumuOS-installer.tar.gz \
+            dist/SHA256SUMS \
             --title "yasumuOS $GITHUB_REF_NAME" \
             --generate-notes

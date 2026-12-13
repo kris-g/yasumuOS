@@ -1,3 +1,4 @@
+pub const APP_SEMVER: &str = env!("YASUMU_SEMVER");
 pub const APP_VERSION: &str = env!("YASUMU_VERSION");
 
 pub mod crypto;
@@ -14,3 +15,4 @@ pub mod sdl2_sys;
 pub mod state;
 pub mod time_provider;
 pub mod ui_renderer;
+pub mod updater;

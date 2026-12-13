@@ -108,6 +108,71 @@
     display: none;
   }
 
+  .banner-update {
+    background: rgba(16, 185, 129, 0.12);
+    color: var(--emerald);
+    padding: 4px 6px 4px 14px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .banner-update-link {
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    padding: 8px 0;
+    border-radius: 6px;
+    flex: 1;
+    min-width: 0;
+  }
+  .banner-update-close {
+    background: transparent;
+    color: var(--emerald);
+    font-family: var(--mono);
+    font-size: 16px;
+    line-height: 1;
+    padding: 8px 10px;
+    border-radius: 8px;
+    opacity: 0.78;
+    flex-shrink: 0;
+  }
+  .banner-update-close:hover { opacity: 1; }
+
+  .update-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .update-actions a.btn-keycap {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+    font-weight: 700;
+  }
+  .update-error {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--rose);
+    margin-bottom: 12px;
+    display: none;
+    word-break: break-word;
+  }
+  #updateBlock:focus { outline: none; }
+  @keyframes focusPulse {
+    0% { box-shadow: 0 0 0 2px var(--emerald); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  }
+  .block-focus-pulse {
+    animation: focusPulse 1.1s ease-out;
+  }
+
   .toast {
     position: fixed;
     bottom: 24px;

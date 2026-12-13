@@ -1,6 +1,5 @@
 [package]
 name = "yasumu"
-version = "0.1.1"
 edition = "2021"
 description = "yasumuOS — Playtime Pacing & Minimalist Overlay for muOS Handhelds"
 

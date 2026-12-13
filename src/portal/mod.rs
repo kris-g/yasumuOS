@@ -9,6 +9,9 @@ use crate::roms::{clean_rom_title, scan_roms, DiscoveredGame};
 use media::{count_screenshots, handle_delete_screenshot, handle_get_screenshot, handle_list_screenshots, handle_upload_rom};
 use crate::state::{BedtimeConfig, GameRule, LockStatus, StateStore, WeeklyQuotas};
 use crate::time_provider::TimeProvider;
+use crate::updater::{
+    UpdateCheckResponse, UpdateRuntimeState, UpdateStage, UpdateStatusResponse,
+};
 use axum::{
     extract::{DefaultBodyLimit, State},
     http::{header, StatusCode},
@@ -74,6 +77,7 @@ pub struct PortalStateResponse {
     pub top_games: Vec<TopGameEntry>,
     pub screenshot_count: usize,
     pub exit_to_muos_requested: bool,
+    pub can_check_updates: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -139,11 +143,21 @@ pub struct SharedDaemonContext {
     pub portal_url: String,
     pub last_portal_activity_monotonic: u64,
     pub exit_to_muos_requested: bool,
+    pub update: UpdateRuntimeState,
 }
 
 impl SharedDaemonContext {
     pub fn touch_activity(&mut self) {
         self.last_portal_activity_monotonic = self.time.monotonic_secs();
+    }
+
+    pub fn is_update_in_progress(&self) -> bool {
+        self.update.stage.is_active()
+    }
+
+    pub fn can_check_updates(&self) -> bool {
+        self.portal_mode == "home_wifi"
+            || (self.dev_mode && crate::updater::has_custom_api_url())
     }
 
     pub fn build_portal_state(&mut self) -> PortalStateResponse {
@@ -207,6 +221,7 @@ impl SharedDaemonContext {
             top_games,
             screenshot_count,
             exit_to_muos_requested: self.exit_to_muos_requested,
+            can_check_updates: self.can_check_updates(),
         }
     }
 }
@@ -238,6 +253,9 @@ pub fn build_portal_router(ctx: SharedCtx) -> Router {
         .route("/api/exit-muos", post(handle_exit_muos))
         .route("/api/poweroff", post(handle_poweroff))
         .route("/api/uninstall", post(handle_uninstall))
+        .route("/api/update/check", get(handle_check_update))
+        .route("/api/update/install", post(handle_install_update))
+        .route("/api/update/status", get(handle_update_status))
         .route("/api/dev/seed-stats", post(handle_dev_seed_stats))
         .fallback(handle_captive_redirect)
         .with_state(ctx)
@@ -538,6 +556,157 @@ async fn handle_uninstall(
         });
     }
     Ok(Json(serde_json::json!({ "ok": true })))
+}
+
+async fn handle_check_update(
+    State(ctx): State<SharedCtx>,
+) -> Result<Json<UpdateCheckResponse>, (StatusCode, String)> {
+    let log_file = {
+        let mut guard = ctx.lock().unwrap();
+        guard.touch_activity();
+        if !guard.can_check_updates() {
+            return Err((
+                StatusCode::CONFLICT,
+                "Requires Home Wi-Fi connection".to_string(),
+            ));
+        }
+        crate::updater::updater_log_path(
+            &guard.store.data_dir,
+            guard.dev_mode,
+            guard.store.config.logging_enabled,
+        )
+    };
+
+    let result = tokio::task::spawn_blocking(move || {
+        crate::updater::check_latest_release_with_log(log_file.as_deref())
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .map_err(|e| (StatusCode::BAD_GATEWAY, e.to_string()))?;
+
+    let (resp, avail) = result;
+    {
+        let mut guard = ctx.lock().unwrap();
+        guard.touch_activity();
+        if !guard.update.stage.is_active() {
+            guard.update.latest_release = avail;
+        }
+    }
+    Ok(Json(resp))
+}
+
+async fn handle_update_status(State(ctx): State<SharedCtx>) -> Json<UpdateStatusResponse> {
+    let mut guard = ctx.lock().unwrap();
+    guard.touch_activity();
+    Json(guard.update.status_response())
+}
+
+async fn handle_install_update(
+    State(ctx): State<SharedCtx>,
+) -> Result<Json<UpdateStatusResponse>, (StatusCode, String)> {
+    let (release, dev_mode, work_dir, log_file, status_snap) = {
+        let mut guard = ctx.lock().unwrap();
+        guard.touch_activity();
+        if !guard.can_check_updates() {
+            return Err((
+                StatusCode::CONFLICT,
+                "Requires Home Wi-Fi connection".to_string(),
+            ));
+        }
+        if guard.update.stage.is_active() {
+            return Err((
+                StatusCode::CONFLICT,
+                "Update already in progress".to_string(),
+            ));
+        }
+        let Some(rel) = guard.update.latest_release.clone() else {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "No verified update available".to_string(),
+            ));
+        };
+        guard.update.stage = UpdateStage::Downloading;
+        guard.update.target_version = Some(rel.version.clone());
+        guard.update.error = None;
+        let snap = guard.update.status_response();
+        let dev_mode = guard.dev_mode;
+        let work_dir = if dev_mode {
+            guard.store.data_dir.join("yasumu-update-tmp")
+        } else {
+            PathBuf::from("/tmp/yasumu-update")
+        };
+        let log_file = crate::updater::updater_log_path(
+            &guard.store.data_dir,
+            dev_mode,
+            guard.store.config.logging_enabled,
+        );
+        (rel, dev_mode, work_dir, log_file, snap)
+    };
+
+    let ctx_bg = ctx.clone();
+    std::thread::spawn(move || {
+        let log_ref = log_file.as_deref();
+        let dl_res = crate::updater::download_and_verify_release_with_log(
+            &release,
+            &work_dir,
+            log_ref,
+            |stage| {
+                let mut guard = ctx_bg.lock().unwrap();
+                guard.touch_activity();
+                guard.update.stage = stage;
+            },
+        );
+
+        let installer_dir = match dl_res {
+            Ok(dir) => dir,
+            Err(e) => {
+                crate::updater::log_updater(log_ref, &format!("update failed: {:#}", e));
+                let _ = std::fs::remove_dir_all(&work_dir);
+                let mut guard = ctx_bg.lock().unwrap();
+                guard.touch_activity();
+                guard.update.stage = UpdateStage::Failed;
+                guard.update.error = Some(e.to_string());
+                return;
+            }
+        };
+
+        {
+            let mut guard = ctx_bg.lock().unwrap();
+            guard.touch_activity();
+            guard.update.stage = UpdateStage::Installing;
+            let now = guard.time.wall_clock_secs();
+            let _ = guard.store.save_usage(now);
+        }
+
+        if !dev_mode {
+            if let Err(e) = crate::updater::run_install_script(&installer_dir, log_ref) {
+                crate::updater::log_updater(log_ref, &format!("install failed: {:#}", e));
+                let _ = std::fs::remove_dir_all(&work_dir);
+                let mut guard = ctx_bg.lock().unwrap();
+                guard.touch_activity();
+                guard.update.stage = UpdateStage::Failed;
+                guard.update.error = Some(e.to_string());
+                return;
+            }
+        } else {
+            crate::updater::log_updater(log_ref, "dev mode: skipping install.sh and reboot");
+        }
+
+        let _ = std::fs::remove_dir_all(&work_dir);
+        {
+            let mut guard = ctx_bg.lock().unwrap();
+            guard.touch_activity();
+            guard.update.stage = UpdateStage::Rebooting;
+        }
+
+        if !dev_mode {
+            crate::updater::log_updater(log_ref, "rebooting handheld into updated yasumuOS");
+            std::thread::sleep(std::time::Duration::from_millis(800));
+            crate::updater::trigger_reboot();
+        }
+    });
+
+    Ok(Json(status_snap))
 }
 
 #[derive(Deserialize)]

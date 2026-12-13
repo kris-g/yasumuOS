@@ -22,6 +22,8 @@ if ! "$CONTAINER_CLI" image exists quos-arm64-builder 2>/dev/null; then
 fi
 
 "$CONTAINER_CLI" run --rm \
+    -e "YASUMU_RELEASE_VERSION=${YASUMU_RELEASE_VERSION:-}" \
+    -e "YASUMU_BUILD_ID=${YASUMU_BUILD_ID:-}" \
     -v "${ROOT_DIR}:/workspace${VOL_OPTS}" \
     -v "${HOME}/.cargo/registry:/usr/local/cargo/registry${VOL_OPTS}" \
     quos-arm64-builder \

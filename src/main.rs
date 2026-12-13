@@ -9,7 +9,7 @@ use yasumu::retroarch::run_mock_retroarch;
 #[derive(Parser, Debug)]
 #[command(
     name = "yasumu",
-    version,
+    version = yasumu::APP_VERSION,
     about = "yasumuOS — Playtime Pacing & Minimalist Overlay for muOS Handhelds"
 )]
 struct Cli {

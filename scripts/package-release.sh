@@ -24,6 +24,7 @@ STAGE_TAR="${DIST_DIR}/stage-installer/yasumuOS-installer"
 rm -rf "$STAGE_APP" "${DIST_DIR}/stage-installer" \
        "${DIST_DIR}/yasumuOS.muxapp" \
        "${DIST_DIR}/yasumuOS-installer.tar.gz" \
+       "${DIST_DIR}/SHA256SUMS" \
        "${DIST_DIR}/yasumuOS-rg35xxsp.muxapp" \
        "${DIST_DIR}/yasumuOS-rg35xxsp-installer.tar.gz"
 mkdir -p "$APP_BIN" "$STAGE_TAR"
@@ -120,6 +121,16 @@ chmod +x "${STAGE_TAR}/yasumu" \
 tar -C "${DIST_DIR}/stage-installer" -czf "${DIST_DIR}/yasumuOS-installer.tar.gz" yasumuOS-installer
 rm -rf "$STAGE_APP" "${DIST_DIR}/stage-installer"
 
+if command -v sha256sum >/dev/null 2>&1; then
+    (cd "$DIST_DIR" && sha256sum yasumuOS.muxapp yasumuOS-installer.tar.gz > SHA256SUMS)
+elif command -v shasum >/dev/null 2>&1; then
+    (cd "$DIST_DIR" && shasum -a 256 yasumuOS.muxapp yasumuOS-installer.tar.gz > SHA256SUMS)
+else
+    echo "Error: neither sha256sum nor shasum found to generate SHA256SUMS" >&2
+    exit 1
+fi
+
 echo "Packaged:"
 echo "  - ${DIST_DIR}/yasumuOS.muxapp"
 echo "  - ${DIST_DIR}/yasumuOS-installer.tar.gz"
+echo "  - ${DIST_DIR}/SHA256SUMS"

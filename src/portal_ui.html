@@ -18,6 +18,11 @@
 
 <div id="firstBootBanner" class="banner-warn" data-i18n="first_boot"></div>
 
+<div id="updateBanner" class="banner-update" role="status">
+  <button id="updateBannerLink" class="banner-update-link" type="button" onclick="openUpdateSection()"></button>
+  <button class="banner-update-close" type="button" aria-label="Dismiss" onclick="dismissUpdateBanner()">×</button>
+</div>
+
 <nav class="tabs" role="tablist">
   <button class="tab-btn active" data-tab="overview" onclick="switchTab('overview')" data-i18n="tab_overview">Overview</button>
   <button class="tab-btn" data-tab="games" onclick="switchTab('games')" data-i18n="tab_games">Games</button>
@@ -170,6 +175,19 @@
 
 <!-- TAB 4: SYSTEM (One-and-done setup) -->
 <div id="panel-system" class="tab-panel">
+  <div id="updateBlock" class="block" tabindex="-1" style="display:none;">
+    <div class="block-head">
+      <span class="block-title" data-i18n="sec_update">Software Update</span>
+      <span id="updateVersionPair" class="block-meta"></span>
+    </div>
+    <div id="updateStatusText" class="hint-text"></div>
+    <div id="updateErrorText" class="update-error"></div>
+    <div class="update-actions">
+      <button id="installUpdateBtn" class="btn-accent btn-sm" onclick="startUpdate()"></button>
+      <a id="updateNotesLink" class="btn-keycap btn-sm" href="#" target="_blank" rel="noopener" data-i18n="btn_release_notes">Release notes ↗</a>
+    </div>
+  </div>
+
   <div class="block">
     <div class="block-head">
       <span class="block-title" data-i18n="sec_lang">Language</span>
@@ -224,6 +242,7 @@
       </label>
     </div>
     <div style="display:flex; flex-direction:column; gap:8px;">
+      <button id="checkUpdateBtn" class="btn-keycap btn-full" onclick="checkForUpdates(true)" data-i18n="btn_check_updates">Check for Updates</button>
       <button class="btn-keycap btn-full" onclick="exitToMuos()" data-i18n="btn_exit_muos">Exit to Standard muOS (until reboot)</button>
       <button class="btn-keycap btn-full" onclick="powerOffDevice()" data-i18n="btn_poweroff">Power Off</button>
       <button class="btn-keycap btn-full" onclick="uninstallYasumu()" data-i18n="btn_uninstall">Uninstall yasumuOS</button>
@@ -250,6 +269,11 @@
 let appState = /*__INITIAL_STATE__*/null;
 let activeTab = 'overview';
 let expandedGames = {};
+let updateInfo = null;
+let updateStatus = { stage: 'idle', target_version: null, error: null };
+let updatePollTimer = null;
+let checkingUpdates = false;
+const DISMISSED_UPDATE_KEY = 'yasumu_dismissed_update_version';
 
 function dict() {
   const l = (appState && appState.language) || 'en';
@@ -285,6 +309,7 @@ function switchTab(tab) {
     p.classList.toggle('active', p.id === 'panel-' + tab);
   });
   updateAmbientGlow();
+  renderUpdateUi();
 }
 
 function applyTranslations() {
@@ -424,6 +449,7 @@ function renderAll() {
   renderHistory();
   renderTopGames();
   renderScreenshots();
+  renderUpdateUi();
 }
 
 function renderGames() {
@@ -814,6 +840,218 @@ async function uploadRoms(fileList) {
   }
 }
 
+function isUpdateActive(stage) {
+  return stage === 'downloading' || stage === 'verifying' || stage === 'installing' || stage === 'rebooting';
+}
+
+function getDismissedUpdateVersion() {
+  try { return localStorage.getItem(DISMISSED_UPDATE_KEY) || ''; } catch (_) { return ''; }
+}
+
+function dismissUpdateBanner() {
+  if (updateInfo && updateInfo.latest_version) {
+    try { localStorage.setItem(DISMISSED_UPDATE_KEY, updateInfo.latest_version); } catch (_) {}
+  }
+  renderUpdateUi();
+}
+
+function focusUpdateBlock() {
+  const block = document.getElementById('updateBlock');
+  if (!block || block.style.display === 'none') return;
+  block.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  block.focus({ preventScroll: true });
+  block.classList.remove('block-focus-pulse');
+  void block.offsetWidth;
+  block.classList.add('block-focus-pulse');
+}
+
+function openUpdateSection() {
+  switchTab('system');
+  focusUpdateBlock();
+}
+
+function renderUpdateUi() {
+  const d = dict();
+  const stage = (updateStatus && updateStatus.stage) || 'idle';
+  const active = isUpdateActive(stage);
+  const avail = !!(updateInfo && updateInfo.update_available);
+  const targetVer = (updateStatus && updateStatus.target_version)
+    || (updateInfo && updateInfo.latest_version)
+    || '';
+  const curVer = (updateInfo && updateInfo.current_version)
+    || ((appState && appState.version) ? appState.version.split(' ')[0] : '');
+
+  // Dismissible top banner (hidden on System tab or when dismissed for this version)
+  const banner = document.getElementById('updateBanner');
+  const bannerLink = document.getElementById('updateBannerLink');
+  const dismissed = targetVer && getDismissedUpdateVersion() === targetVer;
+  if (avail && !active && activeTab !== 'system' && !dismissed) {
+    bannerLink.textContent = (d.update_banner || 'Update {v} available — open System →').replace('{v}', targetVer);
+    banner.style.display = 'flex';
+  } else {
+    banner.style.display = 'none';
+  }
+
+  // Maintenance "Check for Updates" button
+  const checkBtn = document.getElementById('checkUpdateBtn');
+  if (checkBtn) {
+    const canCheck = !!(appState && (appState.can_check_updates || appState.portal_mode === 'home_wifi'));
+    checkBtn.disabled = !canCheck || checkingUpdates || active;
+    checkBtn.textContent = checkingUpdates ? d.update_checking : d.btn_check_updates;
+  }
+
+  // Top-of-System Software Update block (hidden unless update available or job active/failed)
+  const block = document.getElementById('updateBlock');
+  const showBlock = avail || active || stage === 'failed';
+  block.style.display = showBlock ? 'block' : 'none';
+  if (!showBlock) return;
+
+  const pairEl = document.getElementById('updateVersionPair');
+  pairEl.textContent = curVer && targetVer ? `${curVer} → ${targetVer}` : targetVer;
+
+  const statusEl = document.getElementById('updateStatusText');
+  const errEl = document.getElementById('updateErrorText');
+  const installBtn = document.getElementById('installUpdateBtn');
+  const notesLink = document.getElementById('updateNotesLink');
+
+  if (updateInfo && updateInfo.release_url) {
+    notesLink.href = updateInfo.release_url;
+    notesLink.style.display = 'inline-flex';
+  } else {
+    notesLink.style.display = 'none';
+  }
+
+  const btnLabel = (d.btn_update_now || 'Update to {v}').replace('{v}', targetVer);
+  installBtn.style.display = stage === 'rebooting' ? 'none' : '';
+  installBtn.textContent = btnLabel;
+
+  if (stage === 'downloading') {
+    statusEl.textContent = d.update_downloading;
+    installBtn.disabled = true;
+    errEl.style.display = 'none';
+  } else if (stage === 'verifying') {
+    statusEl.textContent = d.update_verifying;
+    installBtn.disabled = true;
+    errEl.style.display = 'none';
+  } else if (stage === 'installing') {
+    statusEl.textContent = d.update_installing;
+    installBtn.disabled = true;
+    errEl.style.display = 'none';
+  } else if (stage === 'rebooting') {
+    statusEl.textContent = d.update_rebooting;
+    installBtn.disabled = true;
+    errEl.style.display = 'none';
+  } else if (stage === 'failed') {
+    statusEl.textContent = d.update_ready;
+    errEl.textContent = updateStatus.error || d.toast_update_check_err;
+    errEl.style.display = 'block';
+    installBtn.disabled = !avail;
+  } else {
+    statusEl.textContent = d.update_ready;
+    errEl.style.display = 'none';
+    installBtn.disabled = !avail;
+  }
+}
+
+function stopUpdatePolling() {
+  if (updatePollTimer) {
+    clearInterval(updatePollTimer);
+    updatePollTimer = null;
+  }
+}
+
+function startUpdatePolling() {
+  if (updatePollTimer) return;
+  updatePollTimer = setInterval(async () => {
+    try {
+      const res = await fetch('/api/update/status');
+      if (!res.ok) return;
+      updateStatus = await res.json();
+      renderUpdateUi();
+      if (updateStatus.stage === 'rebooting' || updateStatus.stage === 'failed' || updateStatus.stage === 'idle') {
+        stopUpdatePolling();
+      }
+    } catch (_) {
+      // Connection may drop right as the handheld reboots
+      if (updateStatus && (updateStatus.stage === 'installing' || updateStatus.stage === 'rebooting')) {
+        updateStatus = { ...updateStatus, stage: 'rebooting' };
+        renderUpdateUi();
+        stopUpdatePolling();
+      }
+    }
+  }, 900);
+}
+
+async function syncUpdateStatus() {
+  try {
+    const res = await fetch('/api/update/status');
+    if (res.ok) {
+      updateStatus = await res.json();
+      renderUpdateUi();
+      if (isUpdateActive(updateStatus.stage) && updateStatus.stage !== 'rebooting') {
+        startUpdatePolling();
+      }
+    }
+  } catch (_) {}
+}
+
+async function checkForUpdates(manual) {
+  if (checkingUpdates) return;
+  const canCheck = !!(appState && (appState.can_check_updates || appState.portal_mode === 'home_wifi'));
+  if (!canCheck) return;
+  checkingUpdates = true;
+  renderUpdateUi();
+  try {
+    const res = await fetch('/api/update/check');
+    if (res.ok) {
+      updateInfo = await res.json();
+      renderUpdateUi();
+      if (manual) {
+        if (updateInfo.update_available) {
+          focusUpdateBlock();
+        } else {
+          showToast(dict().toast_up_to_date);
+        }
+      }
+    } else if (manual) {
+      showToast(dict().toast_update_check_err);
+    }
+  } catch (_) {
+    if (manual) showToast(dict().toast_update_check_err);
+  } finally {
+    checkingUpdates = false;
+    renderUpdateUi();
+  }
+}
+
+async function startUpdate() {
+  try {
+    const res = await fetch('/api/update/install', { method: 'POST' });
+    if (res.ok) {
+      updateStatus = await res.json();
+      renderUpdateUi();
+      if (updateStatus.stage !== 'rebooting' && updateStatus.stage !== 'failed') {
+        startUpdatePolling();
+      }
+    } else {
+      const msg = await res.text();
+      updateStatus = {
+        stage: 'failed',
+        target_version: (updateInfo && updateInfo.latest_version) || null,
+        error: msg || dict().toast_update_check_err
+      };
+      renderUpdateUi();
+    }
+  } catch (e) {
+    updateStatus = {
+      stage: 'failed',
+      target_version: (updateInfo && updateInfo.latest_version) || null,
+      error: String(e)
+    };
+    renderUpdateUi();
+  }
+}
+
 function escapeHtml(s) {
   return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
@@ -833,6 +1071,10 @@ function escapeJs(s) {
   }
   await syncClock();
   if (!appState) await loadState();
+  await syncUpdateStatus();
+  if (!isUpdateActive(updateStatus.stage)) {
+    checkForUpdates(false);
+  }
 })();
 </script>
 </body>

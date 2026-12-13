@@ -63,6 +63,7 @@ impl DaemonRuntime {
             portal_url,
             last_portal_activity_monotonic: mono_now,
             exit_to_muos_requested: false,
+            update: crate::updater::UpdateRuntimeState::default(),
         }));
 
         let retroarch = RetroArchController::new(cfg.retroarch_udp, cfg.scan_proc_for_retroarch);
@@ -143,8 +144,9 @@ impl DaemonRuntime {
                 *last_flush = mono_now;
             }
 
-            // Check 5-minute (300s) Parent Portal inactivity timeout
+            // Check 5-minute (300s) Parent Portal inactivity timeout (never cut Wi-Fi mid-update)
             if portal_active
+                && !guard.is_update_in_progress()
                 && mono_now.saturating_sub(guard.last_portal_activity_monotonic) >= 300
             {
                 should_stop_portal = true;

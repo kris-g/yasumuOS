@@ -53,6 +53,11 @@ stop_existing() {
     ip link set "$IFACE" down 2>/dev/null || true
     ip addr flush dev "$IFACE" 2>/dev/null || true
     ip link set "$IFACE" up
+    iw dev "$IFACE" set power_save off 2>/dev/null || true
+}
+
+escape_wpa_str() {
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
 }
 
 # --- Mode 1: Try Home Wi-Fi (Station Mode) if configured ---
@@ -60,37 +65,65 @@ if [ -n "$HOME_SSID" ]; then
     echo "[$(date)] Trying Home Wi-Fi SSID=${HOME_SSID}..."
     stop_existing
 
+    ESC_HOME_SSID="$(escape_wpa_str "$HOME_SSID")"
+    ESC_HOME_PASS=""
     if [ -n "$HOME_PASS" ]; then
-        cat > "${RUN_DIR}/wpa_sta.conf" <<EOF
-ctrl_interface=${RUN_DIR}/wpa_ctrl
-update_config=0
-country=US
-network={
-    ssid="${HOME_SSID}"
-    psk="${HOME_PASS}"
-}
-EOF
-    else
-        cat > "${RUN_DIR}/wpa_sta.conf" <<EOF
-ctrl_interface=${RUN_DIR}/wpa_ctrl
-update_config=0
-country=US
-network={
-    ssid="${HOME_SSID}"
-    key_mgmt=NONE
-}
-EOF
+        ESC_HOME_PASS="$(escape_wpa_str "$HOME_PASS")"
     fi
 
-    wpa_supplicant -B -D nl80211 -i "$IFACE" -P "${RUN_DIR}/wpa_ap.pid" -c "${RUN_DIR}/wpa_sta.conf" -f "${LOG_DIR}/wpa_supplicant.log" || true
+    write_sta_network() {
+        local_prio="$1"
+        local_freqs="$2"
+        printf 'network={\n'
+        printf '    ssid="%s"\n' "$ESC_HOME_SSID"
+        printf '    scan_ssid=1\n'
+        printf '    priority=%s\n' "$local_prio"
+        if [ -n "$local_freqs" ]; then
+            printf '    freq_list=%s\n' "$local_freqs"
+        fi
+        if [ -n "$HOME_PASS" ]; then
+            printf '    key_mgmt=WPA-PSK\n'
+            printf '    ieee80211w=0\n'
+            printf '    psk="%s"\n' "$ESC_HOME_PASS"
+        else
+            printf '    key_mgmt=NONE\n'
+        fi
+        printf '}\n'
+    }
 
-    # Wait up to 6 seconds for WPA association
+    {
+        printf 'ctrl_interface=%s/wpa_ctrl\n' "$RUN_DIR"
+        printf 'update_config=0\n'
+        # Prefer 2.4 GHz (8821cs frequently fails 5 GHz EAPOL handshakes on Wi-Fi 6/7 APs);
+        # fall back to any band (5 GHz) if the SSID is 5 GHz-only.
+        write_sta_network 10 "2412 2417 2422 2427 2432 2437 2442 2447 2452 2457 2462 2467 2472"
+        write_sta_network 1 ""
+    } > "${RUN_DIR}/wpa_sta.conf"
+
+    WPA_EXTRA_FLAGS=""
+    if [ -f /opt/yasumu/logging_enabled ]; then
+        WPA_EXTRA_FLAGS="-d"
+    fi
+    # shellcheck disable=SC2086
+    wpa_supplicant -B -t $WPA_EXTRA_FLAGS -D nl80211 -i "$IFACE" -P "${RUN_DIR}/wpa_ap.pid" -c "${RUN_DIR}/wpa_sta.conf" -f "${LOG_DIR}/wpa_supplicant.log" || true
+
+    # Wait up to 15s while scanning, extending up to 24s if actively associating/handshaking
     CONNECTED=0
-    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do
-        if wpa_cli -p "${RUN_DIR}/wpa_ctrl" -i "$IFACE" status 2>/dev/null | grep -q "wpa_state=COMPLETED"; then
+    LAST_STATE=""
+    i=0
+    while [ "$i" -lt 96 ]; do
+        LAST_STATE="$(wpa_cli -p "${RUN_DIR}/wpa_ctrl" -i "$IFACE" status 2>/dev/null | awk -F= '/^wpa_state=/{print $2; exit}' || true)"
+        if [ "$LAST_STATE" = "COMPLETED" ]; then
             CONNECTED=1
             break
         fi
+        if [ "$i" -ge 60 ]; then
+            case "$LAST_STATE" in
+                AUTHENTICATING|ASSOCIATING|ASSOCIATED|4WAY_HANDSHAKE|GROUP_HANDSHAKE) ;;
+                *) break ;;
+            esac
+        fi
+        i=$((i + 1))
         sleep 0.25
     done
 
@@ -98,9 +131,9 @@ EOF
         iw dev "$IFACE" set power_save off 2>/dev/null || true
         echo "[$(date)] Associated with Home Wi-Fi, requesting DHCP lease..."
         if command -v dhcpcd >/dev/null 2>&1; then
-            dhcpcd -4 -t 8 "$IFACE" >/dev/null 2>&1 || true
+            dhcpcd -4 -t 10 "$IFACE" >/dev/null 2>&1 || true
         else
-            udhcpc -i "$IFACE" -n -q -t 6 -T 1 >/dev/null 2>&1 || true
+            udhcpc -i "$IFACE" -n -q -t 8 -T 1 >/dev/null 2>&1 || true
         fi
         LAN_IP="$(ip -4 addr show dev "$IFACE" | awk '/inet /{print $2}' | cut -d/ -f1 | head -n 1)"
         if [ -n "$LAN_IP" ]; then
@@ -122,9 +155,10 @@ EOF
             printf '{"mode":"home_wifi","ip":"%s","ssid":"%s"}\n' "$LAN_IP" "$HOME_SSID" > "$STATUS_FILE"
             exit 0
         fi
+        echo "[$(date)] Home Wi-Fi DHCP timed out (no IPv4 lease); falling back to Offline AP..."
+    else
+        echo "[$(date)] Home Wi-Fi did not complete (last wpa_state=${LAST_STATE:-unknown}); falling back to Offline AP..."
     fi
-
-    echo "[$(date)] Home Wi-Fi unavailable or DHCP timed out; falling back to Offline AP..."
 fi
 
 # --- Mode 2: Offline WPA2-PSK Access Point Fallback ---

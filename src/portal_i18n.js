@@ -23,8 +23,9 @@ const I18N = {
     scrape_need_wifi: 'Requires Home Wi-Fi connection.',
     scrape_ready: 'Fetches missing box art from Libretro Thumbnails.',
     scrape_busy: 'Downloading covers...',
-    sec_maintenance: 'Maintenance', lbl_logging: 'Debug Logging', btn_exit_muos: 'Exit to Standard muOS (until reboot)', btn_poweroff: 'Power Off', btn_uninstall: 'Uninstall yasumuOS',
+    sec_maintenance: 'Maintenance', lbl_logging: 'Debug Logging', btn_check_updates: 'Check for Updates', btn_exit_muos: 'Exit to Standard muOS (until reboot)', btn_poweroff: 'Power Off', btn_uninstall: 'Uninstall yasumuOS',
     confirm_uninstall: 'Uninstall yasumuOS and restore stock muOS? Your ROMs and saves will not be touched.',
+    update_banner: 'Update {v} available — open System →', sec_update: 'Software Update', btn_release_notes: 'Release notes ↗', btn_update_now: 'Update to {v}', update_checking: 'Checking...', update_ready: 'A new version of yasumuOS is ready to install.', update_downloading: 'Downloading update...', update_verifying: 'Verifying package...', update_installing: 'Installing update...', update_rebooting: 'Rebooting device... You can close this page.', toast_up_to_date: 'Up to date', toast_update_check_err: 'Could not check for updates',
     toast_saved: 'Saved', toast_bonus: '+15m granted', toast_pin: 'PIN updated', toast_wifi: 'Wi-Fi updated', toast_muos: 'Switching to muOS...', toast_poweroff: 'Powering off...', toast_uninstall: 'Uninstalling & rebooting...'
   },
   fr: {
@@ -51,8 +52,9 @@ const I18N = {
     scrape_need_wifi: 'Nécessite une connexion Wi-Fi Maison.',
     scrape_ready: 'Télécharge les jaquettes manquantes (Libretro).',
     scrape_busy: 'Téléchargement en cours...',
-    sec_maintenance: 'Maintenance', lbl_logging: 'Journaux de débogage', btn_exit_muos: 'Quitter vers muOS (jusqu\'au redémarrage)', btn_poweroff: 'Éteindre la console', btn_uninstall: 'Désinstaller yasumuOS',
+    sec_maintenance: 'Maintenance', lbl_logging: 'Journaux de débogage', btn_check_updates: 'Rechercher des mises à jour', btn_exit_muos: 'Quitter vers muOS (jusqu\'au redémarrage)', btn_poweroff: 'Éteindre la console', btn_uninstall: 'Désinstaller yasumuOS',
     confirm_uninstall: 'Désinstaller yasumuOS et restaurer muOS d\'origine ? Vos ROMs et sauvegardes ne seront pas touchées.',
+    update_banner: 'Mise à jour {v} disponible — ouvrir Système →', sec_update: 'Mise à jour logicielle', btn_release_notes: 'Notes de version ↗', btn_update_now: 'Mettre à jour vers {v}', update_checking: 'Vérification...', update_ready: 'Une nouvelle version de yasumuOS est prête à être installée.', update_downloading: 'Téléchargement en cours...', update_verifying: 'Vérification du paquet...', update_installing: 'Installation en cours...', update_rebooting: 'Redémarrage de la console... Vous pouvez fermer cette page.', toast_up_to_date: 'Déjà à jour', toast_update_check_err: 'Impossible de vérifier les mises à jour',
     toast_saved: 'Enregistré', toast_bonus: '+15 min ajoutées', toast_pin: 'Code PIN enregistré', toast_wifi: 'Wi-Fi enregistré', toast_muos: 'Retour vers muOS...', toast_poweroff: 'Extinction...', toast_uninstall: 'Désinstallation et redémarrage...'
   },
   es: {
@@ -79,8 +81,9 @@ const I18N = {
     scrape_need_wifi: 'Requiere Wi-Fi de casa.',
     scrape_ready: 'Descarga carátulas faltantes (Libretro).',
     scrape_busy: 'Descargando...',
-    sec_maintenance: 'Mantenimiento', lbl_logging: 'Registro de depuración', btn_exit_muos: 'Salir a muOS estándar (hasta reiniciar)', btn_poweroff: 'Apagar', btn_uninstall: 'Desinstalar yasumuOS',
+    sec_maintenance: 'Mantenimiento', lbl_logging: 'Registro de depuración', btn_check_updates: 'Buscar actualizaciones', btn_exit_muos: 'Salir a muOS estándar (hasta reiniciar)', btn_poweroff: 'Apagar', btn_uninstall: 'Desinstalar yasumuOS',
     confirm_uninstall: '¿Desinstalar yasumuOS y restaurar muOS original? Tus ROMs y partidas no se borrarán.',
+    update_banner: 'Actualización {v} disponible — abrir Sistema →', sec_update: 'Actualización de software', btn_release_notes: 'Notas de la versión ↗', btn_update_now: 'Actualizar a {v}', update_checking: 'Comprobando...', update_ready: 'Hay una nueva versión de yasumuOS lista para instalar.', update_downloading: 'Descargando actualización...', update_verifying: 'Verificando paquete...', update_installing: 'Instalando actualización...', update_rebooting: 'Reiniciando consola... Puedes cerrar esta página.', toast_up_to_date: 'Actualizado', toast_update_check_err: 'No se pudieron buscar actualizaciones',
     toast_saved: 'Guardado', toast_bonus: '+15 min añadidos', toast_pin: 'PIN actualizado', toast_wifi: 'Wi-Fi guardado', toast_muos: 'Volviendo a muOS...', toast_poweroff: 'Apagando...', toast_uninstall: 'Desinstalando y reiniciando...'
   },
   de: {
@@ -107,8 +110,9 @@ const I18N = {
     scrape_need_wifi: 'Erfordert Heim-WLAN.',
     scrape_ready: 'Lädt fehlende Cover von Libretro Thumbnails.',
     scrape_busy: 'Lade Cover...',
-    sec_maintenance: 'Wartung', lbl_logging: 'Debug-Protokoll', btn_exit_muos: 'Zu Standard-muOS (bis Neustart)', btn_poweroff: 'Ausschalten', btn_uninstall: 'yasumuOS deinstallieren',
+    sec_maintenance: 'Wartung', lbl_logging: 'Debug-Protokoll', btn_check_updates: 'Nach Updates suchen', btn_exit_muos: 'Zu Standard-muOS (bis Neustart)', btn_poweroff: 'Ausschalten', btn_uninstall: 'yasumuOS deinstallieren',
     confirm_uninstall: 'yasumuOS deinstallieren und Standard-muOS wiederherstellen? ROMs und Spielstände bleiben erhalten.',
+    update_banner: 'Update {v} verfügbar — System öffnen →', sec_update: 'Software-Update', btn_release_notes: 'Versionshinweise ↗', btn_update_now: 'Auf {v} aktualisieren', update_checking: 'Suche...', update_ready: 'Eine neue Version von yasumuOS ist zur Installation bereit.', update_downloading: 'Update wird heruntergeladen...', update_verifying: 'Paket wird geprüft...', update_installing: 'Update wird installiert...', update_rebooting: 'Gerät wird neu gestartet... Du kannst diese Seite schließen.', toast_up_to_date: 'Auf dem neuesten Stand', toast_update_check_err: 'Update-Prüfung fehlgeschlagen',
     toast_saved: 'Gespeichert', toast_bonus: '+15 Min hinzugefügt', toast_pin: 'PIN aktualisiert', toast_wifi: 'WLAN gespeichert', toast_muos: 'Wechsle zu muOS...', toast_poweroff: 'Fahre herunter...', toast_uninstall: 'Deinstalliere & starte neu...'
   },
   ja: {
@@ -135,8 +139,9 @@ const I18N = {
     scrape_need_wifi: 'ホームWi-Fi接続が必要です。',
     scrape_ready: 'Libretro Thumbnailsから画像を取得します。',
     scrape_busy: 'ダウンロード中...',
-    sec_maintenance: 'メンテナンス', lbl_logging: 'デバッグログ', btn_exit_muos: '標準muOSへ切替（再起動まで）', btn_poweroff: '電源オフ', btn_uninstall: 'yasumuOSをアンインストール',
+    sec_maintenance: 'メンテナンス', lbl_logging: 'デバッグログ', btn_check_updates: 'アップデートを確認', btn_exit_muos: '標準muOSへ切替（再起動まで）', btn_poweroff: '電源オフ', btn_uninstall: 'yasumuOSをアンインストール',
     confirm_uninstall: 'yasumuOSを削除して標準のmuOSに戻しますか？ROMやセーブデータは消えません。',
+    update_banner: 'アップデート {v} があります — システムを開く →', sec_update: 'ソフトウェアアップデート', btn_release_notes: 'リリースノート ↗', btn_update_now: '{v} にアップデート', update_checking: '確認中...', update_ready: '新しいバージョンのyasumuOSをインストールできます。', update_downloading: 'ダウンロード中...', update_verifying: 'パッケージを検証中...', update_installing: 'インストール中...', update_rebooting: '再起動しています... このページは閉じて構いません。', toast_up_to_date: '最新です', toast_update_check_err: 'アップデートを確認できませんでした',
     toast_saved: '保存しました', toast_bonus: '+15分延長しました', toast_pin: 'PINを更新しました', toast_wifi: 'Wi-Fiを保存しました', toast_muos: 'muOSへ切り替えます...', toast_poweroff: '電源を切っています...', toast_uninstall: '削除して再起動しています...'
   },
   zh: {
@@ -163,8 +168,9 @@ const I18N = {
     scrape_need_wifi: '需要连接家庭 Wi-Fi。',
     scrape_ready: '从 Libretro 缩略图库下载缺失封面。',
     scrape_busy: '正在下载封面...',
-    sec_maintenance: '维护', lbl_logging: '调试日志', btn_exit_muos: '切换到标准 muOS（直到重启）', btn_poweroff: '关机', btn_uninstall: '卸载 yasumuOS',
+    sec_maintenance: '维护', lbl_logging: '调试日志', btn_check_updates: '检查更新', btn_exit_muos: '切换到标准 muOS（直到重启）', btn_poweroff: '关机', btn_uninstall: '卸载 yasumuOS',
     confirm_uninstall: '卸载 yasumuOS 并恢复原版 muOS？你的 ROM 和存档不会被删除。',
+    update_banner: '发现新版本 {v} — 前往系统 →', sec_update: '软件更新', btn_release_notes: '更新日志 ↗', btn_update_now: '更新至 {v}', update_checking: '正在检查...', update_ready: 'yasumuOS 新版本已准备好安装。', update_downloading: '正在下载更新...', update_verifying: '正在校验安装包...', update_installing: '正在安装更新...', update_rebooting: '正在重启设备... 您可以关闭此页面。', toast_up_to_date: '已是最新版本', toast_update_check_err: '无法检查更新',
     toast_saved: '已保存', toast_bonus: '已延长 15 分钟', toast_pin: 'PIN 码已更新', toast_wifi: 'Wi-Fi 已保存', toast_muos: '正在切换到 muOS...', toast_poweroff: '正在关机...', toast_uninstall: '正在卸载并重启...'
   }
 };

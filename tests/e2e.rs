@@ -250,3 +250,175 @@ fn test_e2e_portal_api_and_headless_sdl2_launcher_screenshots() {
     stop_flag.store(true, Ordering::Relaxed);
     daemon_thread.join().unwrap();
 }
+
+#[test]
+fn test_e2e_portal_ota_update_check_and_install_flow() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let tmp = tempfile::tempdir().unwrap();
+
+    // Build a valid mock yasumuOS-installer.tar.gz + SHA256SUMS
+    let stage = tmp.path().join("stage/yasumuOS-installer");
+    fs::create_dir_all(&stage).unwrap();
+    let fake_bin = stage.join("yasumu");
+    fs::write(&fake_bin, "#!/bin/sh\necho 'yasumu 9.9.9'\n").unwrap();
+    fs::set_permissions(&fake_bin, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(stage.join("install.sh"), "#!/bin/sh\nexit 0\n").unwrap();
+
+    let tar_path = tmp.path().join("yasumuOS-installer.tar.gz");
+    let tar_st = Command::new("tar")
+        .args([
+            "-C",
+            tmp.path().join("stage").to_string_lossy().as_ref(),
+            "-czf",
+            tar_path.to_string_lossy().as_ref(),
+            "yasumuOS-installer",
+        ])
+        .status()
+        .unwrap();
+    assert!(tar_st.success());
+    let tar_bytes = fs::read(&tar_path).unwrap();
+    let tar_sha = yasumu::updater::sha256_file_hex(&tar_path).unwrap();
+    let sums_bytes = format!("{}  yasumuOS-installer.tar.gz\n", tar_sha).into_bytes();
+
+    // Mock GitHub Releases HTTP server
+    let mock_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let mock_addr = mock_listener.local_addr().unwrap();
+    let release_json = format!(
+        r#"{{
+            "tag_name": "v9.9.9",
+            "html_url": "https://github.com/t0mg/yasumuOS/releases/tag/v9.9.9",
+            "draft": false,
+            "prerelease": false,
+            "assets": [
+                {{"name": "yasumuOS-installer.tar.gz", "browser_download_url": "http://{}/yasumuOS-installer.tar.gz"}},
+                {{"name": "SHA256SUMS", "browser_download_url": "http://{}/SHA256SUMS"}}
+            ]
+        }}"#,
+        mock_addr, mock_addr
+    )
+    .into_bytes();
+
+    let mock_srv = thread::spawn(move || {
+        for _ in 0..3 {
+            let (mut stream, _) = mock_listener.accept().unwrap();
+            let mut buf = [0u8; 2048];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]);
+            let path = req
+                .lines()
+                .next()
+                .and_then(|l| l.split_whitespace().nth(1))
+                .unwrap_or("/");
+            let body: Option<&[u8]> = match path {
+                "/latest" => Some(&release_json),
+                "/SHA256SUMS" => Some(&sums_bytes),
+                "/yasumuOS-installer.tar.gz" => Some(&tar_bytes),
+                _ => None,
+            };
+            if let Some(b) = body {
+                let hdr = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    b.len()
+                );
+                let _ = stream.write_all(hdr.as_bytes());
+                let _ = stream.write_all(b);
+            } else {
+                let _ = stream.write_all(
+                    b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                );
+            }
+        }
+    });
+
+    std::env::set_var("YASUMU_UPDATE_API_URL", format!("http://{}/latest", mock_addr));
+
+    let data_dir = tmp.path().join("data");
+    let socket_path = data_dir.join("yasumu.sock");
+    let portal_addr = free_local_port();
+    let udp_addr = free_local_port();
+
+    let cfg = DaemonConfig {
+        data_dir: data_dir.clone(),
+        socket_path: socket_path.clone(),
+        rom_roots: vec![tmp.path().join("ROMS")],
+        catalogue_roots: vec![],
+        retroarch_udp: udp_addr,
+        portal_bind: portal_addr,
+        dev_mode: true,
+        scan_proc_for_retroarch: false,
+        start_portal_on_boot: true,
+    };
+
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    let stop_clone = stop_flag.clone();
+    let daemon_thread = thread::spawn(move || {
+        run_daemon(cfg, Some(stop_clone)).unwrap();
+    });
+
+    for _ in 0..50 {
+        if socket_path.exists() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+    thread::sleep(Duration::from_millis(50));
+
+    // 0. Enable debug logging and verify updater writes detailed entries immediately
+    let (code_log, _, _) =
+        raw_http_request(portal_addr, "POST", "/api/logging", Some(r#"{"enabled":true}"#));
+    assert_eq!(code_log, 200);
+
+    // 1. Check for update
+    let (code_chk, _, body_chk) = raw_http_request(portal_addr, "GET", "/api/update/check", None);
+    assert_eq!(code_chk, 200, "check body: {}", body_chk);
+    let chk: yasumu::updater::UpdateCheckResponse = serde_json::from_str(&body_chk).unwrap();
+    assert!(chk.update_available);
+    assert_eq!(chk.latest_version.as_deref(), Some("v9.9.9"));
+    assert_eq!(
+        chk.release_url.as_deref(),
+        Some("https://github.com/t0mg/yasumuOS/releases/tag/v9.9.9")
+    );
+
+    // 2. Trigger install
+    let (code_inst, _, body_inst) =
+        raw_http_request(portal_addr, "POST", "/api/update/install", None);
+    assert_eq!(code_inst, 200, "install body: {}", body_inst);
+
+    // 3. Poll status until rebooting (dev mode skips actual install.sh and OS reboot)
+    let mut final_stage = yasumu::updater::UpdateStage::Idle;
+    for _ in 0..80 {
+        let (code_st, _, body_st) =
+            raw_http_request(portal_addr, "GET", "/api/update/status", None);
+        assert_eq!(code_st, 200);
+        let st: yasumu::updater::UpdateStatusResponse = serde_json::from_str(&body_st).unwrap();
+        final_stage = st.stage;
+        assert_ne!(
+            st.stage,
+            yasumu::updater::UpdateStage::Failed,
+            "update failed unexpectedly: {:?}",
+            st.error
+        );
+        if st.stage == yasumu::updater::UpdateStage::Rebooting {
+            break;
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+    assert_eq!(final_stage, yasumu::updater::UpdateStage::Rebooting);
+
+    // 4. Reject concurrent install while active/rebooting
+    let (code_dup, _, _) = raw_http_request(portal_addr, "POST", "/api/update/install", None);
+    assert_eq!(code_dup, 409);
+
+    // 5. Verify debug log captured check, download, SHA-256 verification, and sanity check
+    let updater_log = fs::read_to_string(data_dir.join("updater.log")).unwrap();
+    assert!(updater_log.contains("update available:"), "log: {}", updater_log);
+    assert!(updater_log.contains("SHA-256 verified OK"), "log: {}", updater_log);
+    assert!(updater_log.contains("binary sanity check OK"), "log: {}", updater_log);
+
+    std::env::remove_var("YASUMU_UPDATE_API_URL");
+    mock_srv.join().unwrap();
+    stop_flag.store(true, Ordering::Relaxed);
+    daemon_thread.join().unwrap();
+}
