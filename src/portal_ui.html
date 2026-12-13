@@ -840,6 +840,17 @@ async function uploadRoms(fileList) {
   }
 }
 
+function localizeUpdateError(status) {
+  const d = dict();
+  const code = status && status.error_code;
+  if (code === 'download_failed') return d.err_update_download;
+  if (code === 'checksum_mismatch') return d.err_update_checksum;
+  if (code === 'archive_invalid') return d.err_update_archive;
+  if (code === 'binary_invalid') return d.err_update_binary;
+  if (code === 'install_failed') return d.err_update_install;
+  return d.err_update_generic || (status && status.error) || d.toast_update_check_err;
+}
+
 function isUpdateActive(stage) {
   return stage === 'downloading' || stage === 'verifying' || stage === 'installing' || stage === 'rebooting';
 }
@@ -943,7 +954,7 @@ function renderUpdateUi() {
     errEl.style.display = 'none';
   } else if (stage === 'failed') {
     statusEl.textContent = d.update_ready;
-    errEl.textContent = updateStatus.error || d.toast_update_check_err;
+    errEl.textContent = localizeUpdateError(updateStatus);
     errEl.style.display = 'block';
     installBtn.disabled = !avail;
   } else {

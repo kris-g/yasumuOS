@@ -628,6 +628,7 @@ async fn handle_install_update(
         guard.update.stage = UpdateStage::Downloading;
         guard.update.target_version = Some(rel.version.clone());
         guard.update.error = None;
+        guard.update.error_code = None;
         let snap = guard.update.status_response();
         let dev_mode = guard.dev_mode;
         let work_dir = if dev_mode {
@@ -660,12 +661,14 @@ async fn handle_install_update(
         let installer_dir = match dl_res {
             Ok(dir) => dir,
             Err(e) => {
-                crate::updater::log_updater(log_ref, &format!("update failed: {:#}", e));
+                let code = crate::updater::classify_update_error(&e);
+                crate::updater::log_updater(log_ref, &format!("update failed ({}): {:#}", code, e));
                 let _ = std::fs::remove_dir_all(&work_dir);
                 let mut guard = ctx_bg.lock().unwrap();
                 guard.touch_activity();
                 guard.update.stage = UpdateStage::Failed;
                 guard.update.error = Some(e.to_string());
+                guard.update.error_code = Some(code.to_string());
                 return;
             }
         };
@@ -680,12 +683,14 @@ async fn handle_install_update(
 
         if !dev_mode {
             if let Err(e) = crate::updater::run_install_script(&installer_dir, log_ref) {
-                crate::updater::log_updater(log_ref, &format!("install failed: {:#}", e));
+                let code = crate::updater::classify_update_error(&e);
+                crate::updater::log_updater(log_ref, &format!("install failed ({}): {:#}", code, e));
                 let _ = std::fs::remove_dir_all(&work_dir);
                 let mut guard = ctx_bg.lock().unwrap();
                 guard.touch_activity();
                 guard.update.stage = UpdateStage::Failed;
                 guard.update.error = Some(e.to_string());
+                guard.update.error_code = Some(code.to_string());
                 return;
             }
         } else {

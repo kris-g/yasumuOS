@@ -3,9 +3,11 @@
 use crate::crypto::Sha256;
 use anyhow::{anyhow, bail, Context, Result};
 use constant_time_eq::constant_time_eq;
+use flate2::read::GzDecoder;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Write};
+use std::io::{self, BufReader, Read, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -95,6 +97,7 @@ pub struct UpdateStatusResponse {
     pub stage: UpdateStage,
     pub target_version: Option<String>,
     pub error: Option<String>,
+    pub error_code: Option<String>,
 }
 
 /// Shared runtime state held by the daemon for OTA updates.
@@ -104,6 +107,7 @@ pub struct UpdateRuntimeState {
     pub stage: UpdateStage,
     pub target_version: Option<String>,
     pub error: Option<String>,
+    pub error_code: Option<String>,
 }
 
 impl Default for UpdateRuntimeState {
@@ -113,6 +117,7 @@ impl Default for UpdateRuntimeState {
             stage: UpdateStage::Idle,
             target_version: None,
             error: None,
+            error_code: None,
         }
     }
 }
@@ -123,7 +128,26 @@ impl UpdateRuntimeState {
             stage: self.stage,
             target_version: self.target_version.clone(),
             error: self.error.clone(),
+            error_code: self.error_code.clone(),
         }
+    }
+}
+
+/// Maps an internal updater error into a stable i18n error code for the Web Portal UI.
+pub fn classify_update_error(err: &anyhow::Error) -> &'static str {
+    let msg = format!("{:#}", err).to_ascii_lowercase();
+    if msg.contains("checksum mismatch") || msg.contains("sha256sums") {
+        "checksum_mismatch"
+    } else if msg.contains("download") || msg.contains("curl") {
+        "download_failed"
+    } else if msg.contains("archive") || msg.contains("tar") || msg.contains("gzip") {
+        "archive_invalid"
+    } else if msg.contains("binary verification") || msg.contains("yasumu --version") {
+        "binary_invalid"
+    } else if msg.contains("install.sh") {
+        "install_failed"
+    } else {
+        "update_failed"
     }
 }
 
@@ -446,7 +470,34 @@ pub fn sha256_file_hex(path: &Path) -> Result<String> {
     Ok(hex)
 }
 
-/// Verifies a `tar -tzf` entry list contains no absolute paths or `..` traversal components.
+/// Validates a single relative archive path contains no absolute paths or `..` traversal components.
+fn validate_tar_entry_path(entry: &str) -> Result<PathBuf> {
+    let trimmed = entry.trim();
+    if trimmed.is_empty() {
+        bail!("empty path in archive");
+    }
+    if trimmed.starts_with('/') || trimmed.starts_with('\\') {
+        bail!("unsafe absolute path in archive: {}", trimmed);
+    }
+    let mut clean = PathBuf::new();
+    for comp in Path::new(trimmed).components() {
+        match comp {
+            std::path::Component::Normal(c) => clean.push(c),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => {
+                bail!("unsafe path traversal in archive: {}", trimmed);
+            }
+        }
+    }
+    if clean.as_os_str().is_empty() {
+        bail!("unsafe empty normalized path in archive: {}", trimmed);
+    }
+    Ok(clean)
+}
+
+/// Verifies a newline-delimited tar entry list contains no absolute paths or `..` traversal components.
 pub fn validate_tar_entries(listing: &str) -> Result<()> {
     let mut count = 0usize;
     for raw in listing.lines() {
@@ -455,19 +506,179 @@ pub fn validate_tar_entries(listing: &str) -> Result<()> {
             continue;
         }
         count += 1;
-        if entry.starts_with('/') || entry.starts_with('\\') {
-            bail!("unsafe absolute path in archive: {}", entry);
-        }
-        for comp in Path::new(entry).components() {
-            if matches!(comp, std::path::Component::ParentDir | std::path::Component::RootDir) {
-                bail!("unsafe path traversal in archive: {}", entry);
-            }
-        }
+        validate_tar_entry_path(entry)?;
     }
     if count == 0 {
         bail!("archive is empty");
     }
     Ok(())
+}
+
+fn read_exact_or_eof<R: Read>(reader: &mut R, buf: &mut [u8]) -> io::Result<bool> {
+    let mut offset = 0;
+    while offset < buf.len() {
+        match reader.read(&mut buf[offset..])? {
+            0 if offset == 0 => return Ok(false),
+            0 => {
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "truncated tar archive",
+                ))
+            }
+            n => offset += n,
+        }
+    }
+    Ok(true)
+}
+
+fn parse_tar_cstr(field: &[u8]) -> String {
+    let end = field.iter().position(|&b| b == 0).unwrap_or(field.len());
+    String::from_utf8_lossy(&field[..end]).into_owned()
+}
+
+fn parse_tar_octal(field: &[u8]) -> Result<u64> {
+    // Support GNU base-256 extension (high bit set on first byte)
+    if let Some(&first) = field.first() {
+        if (first & 0x80) != 0 {
+            let mut val: u64 = (first & 0x7f) as u64;
+            for &b in &field[1..] {
+                val = (val << 8) | (b as u64);
+            }
+            return Ok(val);
+        }
+    }
+    let s = parse_tar_cstr(field);
+    let trimmed = s.trim();
+    if trimmed.is_empty() {
+        return Ok(0);
+    }
+    u64::from_str_radix(trimmed, 8).with_context(|| format!("invalid tar octal field {:?}", trimmed))
+}
+
+fn verify_tar_header_checksum(header: &[u8; 512]) -> Result<()> {
+    let expected = parse_tar_octal(&header[148..156]).context("parse tar header checksum")?;
+    let mut unsigned_sum: u64 = 0;
+    let mut signed_sum: i64 = 0;
+    for (i, &b) in header.iter().enumerate() {
+        let v = if (148..156).contains(&i) { b' ' } else { b };
+        unsigned_sum += v as u64;
+        signed_sum += (v as i8) as i64;
+    }
+    if unsigned_sum != expected && (signed_sum as u64) != expected {
+        bail!(
+            "tar header checksum mismatch (expected {}, got {})",
+            expected,
+            unsigned_sum
+        );
+    }
+    Ok(())
+}
+
+/// Pure-Rust streaming `.tar.gz` extractor using `flate2::read::GzDecoder`.
+/// Avoids BusyBox `tar` `-z` compatibility issues on muOS while strictly validating every path
+/// and preserving Unix permission bits.
+pub fn extract_tar_gz_safe(tar_gz_path: &Path, dest_dir: &Path) -> Result<usize> {
+    let file = File::open(tar_gz_path)
+        .with_context(|| format!("open archive {}", tar_gz_path.display()))?;
+    let mut decoder = GzDecoder::new(BufReader::new(file));
+    fs::create_dir_all(dest_dir)
+        .with_context(|| format!("create extract dir {}", dest_dir.display()))?;
+
+    let mut header = [0u8; 512];
+    let mut long_name_override: Option<String> = None;
+    let mut extracted = 0usize;
+
+    while read_exact_or_eof(&mut decoder, &mut header).context("read tar header from gzip archive")? {
+        if header.iter().all(|&b| b == 0) {
+            break;
+        }
+        verify_tar_header_checksum(&header)?;
+
+        let size = parse_tar_octal(&header[124..136]).context("parse tar entry size")?;
+        let mode = parse_tar_octal(&header[100..108]).unwrap_or(0o644) as u32;
+        let typeflag = header[156];
+        let pad = ((512 - (size % 512)) % 512) as u64;
+
+        // GNU long filename ('L') or PAX extended headers ('x', 'g')
+        if typeflag == b'L' {
+            if size > 64 * 1024 {
+                bail!("tar long filename exceeds limit");
+            }
+            let mut name_buf = vec![0u8; size as usize];
+            decoder
+                .read_exact(&mut name_buf)
+                .context("read tar long filename")?;
+            if pad > 0 {
+                io::copy(&mut decoder.by_ref().take(pad), &mut io::sink())?;
+            }
+            long_name_override = Some(parse_tar_cstr(&name_buf));
+            continue;
+        }
+        if typeflag == b'x' || typeflag == b'g' {
+            io::copy(&mut decoder.by_ref().take(size + pad), &mut io::sink())
+                .context("skip tar PAX header")?;
+            continue;
+        }
+
+        let entry_name = if let Some(long_name) = long_name_override.take() {
+            long_name
+        } else {
+            let name = parse_tar_cstr(&header[0..100]);
+            let prefix = parse_tar_cstr(&header[345..500]);
+            if prefix.is_empty() {
+                name
+            } else {
+                format!("{}/{}", prefix, name)
+            }
+        };
+
+        let rel_path = validate_tar_entry_path(&entry_name)?;
+        let out_path = dest_dir.join(&rel_path);
+
+        match typeflag {
+            b'5' => {
+                fs::create_dir_all(&out_path)
+                    .with_context(|| format!("create dir {}", out_path.display()))?;
+                if size + pad > 0 {
+                    io::copy(&mut decoder.by_ref().take(size + pad), &mut io::sink())?;
+                }
+                extracted += 1;
+            }
+            b'0' | 0 => {
+                if let Some(parent) = out_path.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                let mut out_file = File::create(&out_path)
+                    .with_context(|| format!("create extracted file {}", out_path.display()))?;
+                let copied = io::copy(&mut decoder.by_ref().take(size), &mut out_file)
+                    .with_context(|| format!("extract file {}", rel_path.display()))?;
+                if copied != size {
+                    bail!(
+                        "truncated tar file {} (expected {} bytes, got {})",
+                        rel_path.display(),
+                        size,
+                        copied
+                    );
+                }
+                out_file.flush()?;
+                drop(out_file);
+                let safe_mode = (mode & 0o777) | 0o600;
+                fs::set_permissions(&out_path, fs::Permissions::from_mode(safe_mode))?;
+                if pad > 0 {
+                    io::copy(&mut decoder.by_ref().take(pad), &mut io::sink())?;
+                }
+                extracted += 1;
+            }
+            other => {
+                bail!("unsupported tar entry type {:?} for {}", other as char, entry_name);
+            }
+        }
+    }
+
+    if extracted == 0 {
+        bail!("archive is empty");
+    }
+    Ok(extracted)
 }
 
 fn curl_download(url: &str, dest: &Path, max_time_secs: &str) -> Result<()> {
@@ -573,30 +784,13 @@ where
     }
     log_updater(log_file, &format!("SHA-256 verified OK ({})", actual_hash));
 
-    let list_out = Command::new("tar")
-        .args(["-tzf", tar_path.to_string_lossy().as_ref()])
-        .output()
-        .context("inspect installer archive")?;
-    if !list_out.status.success() {
-        bail!("failed to read installer archive");
-    }
-    validate_tar_entries(&String::from_utf8_lossy(&list_out.stdout))?;
-
     let extract_dir = work_dir.join("extract");
-    fs::create_dir_all(&extract_dir)?;
-    let extract_out = Command::new("tar")
-        .args([
-            "-xzf",
-            tar_path.to_string_lossy().as_ref(),
-            "-C",
-            extract_dir.to_string_lossy().as_ref(),
-        ])
-        .output()
-        .context("extract installer archive")?;
-    if !extract_out.status.success() {
-        let stderr = String::from_utf8_lossy(&extract_out.stderr);
-        bail!("archive extraction failed: {}", stderr.trim());
-    }
+    let extracted_count =
+        extract_tar_gz_safe(&tar_path, &extract_dir).context("extract installer archive")?;
+    log_updater(
+        log_file,
+        &format!("extracted {} archive entries OK", extracted_count),
+    );
 
     let installer_dir = extract_dir.join("yasumuOS-installer");
     let bin_path = installer_dir.join("yasumu");
