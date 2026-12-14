@@ -4,317 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>yasumuOS — Switch-Style Parental Controls for muOS Handhelds</title>
-<meta name="description" content="Minimalist launcher with Switch-style parental controls for retro emulation handhelds.">
+<meta name="description" content="yasumuOS is a minimalist launcher with Switch-style parental controls for MustardOS (muOS) retro handhelds like Anbernic RG35XXSP, RG35XX Plus/H, and RG40XX.">
+<meta name="google-site-verification" content="nzNlkD3Vkrjtlpp0tpqIlDBbt7abCzCjJD1t4Y1EWaY">
+<link rel="canonical" href="https://t0mg.github.io/yasumuOS/">
+<link rel="alternate" hreflang="en" href="https://t0mg.github.io/yasumuOS/">
+<link rel="alternate" hreflang="fr" href="https://t0mg.github.io/yasumuOS/fr/">
+<link rel="alternate" hreflang="es" href="https://t0mg.github.io/yasumuOS/es/">
+<link rel="alternate" hreflang="de" href="https://t0mg.github.io/yasumuOS/de/">
+<link rel="alternate" hreflang="ja" href="https://t0mg.github.io/yasumuOS/ja/">
+<link rel="alternate" hreflang="zh-Hans" href="https://t0mg.github.io/yasumuOS/zh/">
+<link rel="alternate" hreflang="x-default" href="https://t0mg.github.io/yasumuOS/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://t0mg.github.io/yasumuOS/">
+<meta property="og:title" content="yasumuOS — Switch-Style Parental Controls for muOS Handhelds">
+<meta property="og:description" content="yasumuOS is a minimalist launcher with Switch-style parental controls for MustardOS (muOS) retro handhelds like Anbernic RG35XXSP, RG35XX Plus/H, and RG40XX.">
+<meta property="og:image" content="https://t0mg.github.io/yasumuOS/images/launcher.png">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='13' fill='%23090B10'/%3E%3Cpolygon points='49,14 39,14 29,34 36,36' fill='%23FBBF24'/%3E%3Cpolygon points='15,14 25,14 36,34 28,37' fill='%23FF6600'/%3E%3Crect x='27.5' y='31' width='9' height='20' rx='4' fill='%23FF6600'/%3E%3C/svg%3E">
-<style>
-  :root {
-    --bg: #090B10;
-    --surface: #121620;
-    --surface-hi: #1C2230;
-    --text: #F4F4F5;
-    --muted: #A1A1AA;
-    --dim: #71717A;
-    --orange: #FF6600;
-    --amber: #FBBF24;
-    --indigo: #818CF8;
-    --emerald: #10B981;
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "yasumuOS",
+  "description": "yasumuOS is a minimalist launcher with Switch-style parental controls for MustardOS (muOS) retro handhelds like Anbernic RG35XXSP, RG35XX Plus/H, and RG40XX.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "MustardOS (muOS), Linux ARM64",
+  "inLanguage": "en",
+  "url": "https://t0mg.github.io/yasumuOS/",
+  "downloadUrl": "https://github.com/t0mg/yasumuOS/releases/latest",
+  "screenshot": "https://t0mg.github.io/yasumuOS/images/launcher.png",
+  "license": "https://opensource.org/licenses/MIT",
+  "sameAs": "https://github.com/t0mg/yasumuOS",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; }
-  body {
-    font-family: var(--sans);
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.55;
-    -webkit-font-smoothing: antialiased;
-    min-height: 100vh;
-    background-image: radial-gradient(circle 720px at 50% -140px, rgba(255, 102, 0, 0.16), transparent 72%);
-    background-repeat: no-repeat;
-  }
-
-  /* GitHub Corner */
-  .github-corner svg {
-    fill: var(--surface-hi);
-    color: var(--text);
-    position: fixed;
-    top: 0;
-    right: 0;
-    z-index: 50;
-    transition: fill 0.2s ease;
-  }
-  .github-corner:hover svg { fill: var(--orange); color: var(--bg); }
-  .github-corner:hover .octo-arm { animation: octocat-wave 560ms ease-in-out; }
-  @keyframes octocat-wave {
-    0%, 100% { transform: rotate(0); }
-    20%, 60% { transform: rotate(-25deg); }
-    40%, 80% { transform: rotate(10deg); }
-  }
-  @media (max-width: 500px) {
-    .github-corner:hover .octo-arm { animation: none; }
-    .github-corner .octo-arm { animation: octocat-wave 560ms ease-in-out; }
-  }
-
-  .wrap {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 0 24px;
-  }
-
-  /* Hero */
-  header {
-    padding: 72px 0 48px;
-    text-align: center;
-  }
-  .wordmark {
-    font-size: clamp(2.4rem, 6vw, 3.6rem);
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    line-height: 1.05;
-  }
-  .wordmark .yasu { color: var(--orange); }
-  .wordmark .muos { color: var(--amber); }
-  .tagline {
-    margin: 14px auto 0;
-    max-width: 540px;
-    color: var(--muted);
-    font-size: 1.05rem;
-  }
-  .cta-row {
-    margin-top: 26px;
-    display: flex;
-    gap: 12px;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 11px 22px;
-    border-radius: 10px;
-    font-weight: 700;
-    font-size: 0.92rem;
-    text-decoration: none;
-    transition: opacity 0.15s ease, transform 0.1s ease;
-  }
-  .btn:active { transform: scale(0.98); }
-  .btn-primary { background: var(--orange); color: var(--bg); }
-  .btn-primary:hover { opacity: 0.92; }
-  .btn-secondary { background: var(--surface-hi); color: var(--text); }
-  .btn-secondary:hover { opacity: 0.88; }
-
-  .hero-shot {
-    margin: 40px auto 0;
-    max-width: 640px;
-    border-radius: 14px;
-    overflow: hidden;
-    background: var(--surface);
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
-  }
-  .hero-shot img { display: block; width: 100%; height: auto; }
-
-  /* Sections */
-  section { padding: 48px 0; }
-  h2 {
-    font-family: var(--mono);
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin-bottom: 20px;
-  }
-
-  /* Feature grid */
-  .features {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 14px;
-  }
-  .card {
-    background: var(--surface);
-    border-radius: 14px;
-    padding: 20px;
-  }
-  .card h3 {
-    font-size: 0.98rem;
-    font-weight: 700;
-    margin-bottom: 6px;
-  }
-  .card p {
-    font-size: 0.88rem;
-    color: var(--muted);
-  }
-  .c-orange h3 { color: var(--orange); }
-  .c-amber h3 { color: var(--amber); }
-  .c-indigo h3 { color: var(--indigo); }
-  .c-emerald h3 { color: var(--emerald); }
-
-  /* Screenshots */
-  .shot-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 14px;
-  }
-  .shot {
-    background: var(--surface);
-    border-radius: 12px;
-    overflow: hidden;
-  }
-  .shot img { display: block; width: 100%; height: auto; }
-  .shot figcaption {
-    padding: 10px 14px;
-    font-family: var(--mono);
-    font-size: 0.74rem;
-    color: var(--muted);
-    letter-spacing: 0.04em;
-  }
-  .portal-grid {
-    margin-top: 14px;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 14px;
-  }
-  @media (max-width: 640px) {
-    .portal-grid { grid-template-columns: 1fr; max-width: 320px; margin-left: auto; margin-right: auto; }
-  }
-
-  /* Install / Uninstall */
-  .two-col {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-    gap: 14px;
-  }
-  ol {
-    padding-left: 20px;
-    font-size: 0.9rem;
-    color: var(--muted);
-  }
-  ol li { margin-bottom: 8px; }
-  ol li strong { color: var(--text); }
-  code, pre {
-    font-family: var(--mono);
-    font-size: 0.82rem;
-    background: var(--bg);
-    color: var(--text);
-    border-radius: 6px;
-  }
-  code { padding: 2px 6px; }
-  pre {
-    padding: 12px 14px;
-    margin: 10px 0;
-    overflow-x: auto;
-  }
-  .note {
-    margin-top: 10px;
-    font-size: 0.82rem;
-    color: var(--dim);
-  }
-
-  /* In-game & Device Controls */
-  .controls-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
-    gap: 14px;
-  }
-  .control-card {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .control-card h3 {
-    margin-bottom: 2px;
-  }
-  .combo {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    min-height: 28px;
-  }
-  .key {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1;
-    color: #F3F4F6;
-    background: #1E2433;
-    border: 1px solid #30384C;
-    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35);
-    user-select: none;
-  }
-  .key-round {
-    width: 26px;
-    height: 26px;
-    border-radius: 999px;
-    letter-spacing: 0;
-  }
-  .key-shoulder {
-    height: 24px;
-    min-width: 34px;
-    padding: 0 9px;
-    border-radius: 6px;
-  }
-  .key-pill {
-    height: 23px;
-    padding: 0 10px;
-    border-radius: 999px;
-    font-size: 0.68rem;
-  }
-  .key-icon {
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 999px;
-    gap: 5px;
-    font-size: 0.68rem;
-  }
-  .key-icon svg {
-    width: 13px;
-    height: 13px;
-    stroke: currentColor;
-    fill: none;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .key-sep {
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: var(--dim);
-  }
-  .key-mod {
-    font-family: var(--mono);
-    font-size: 0.65rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    padding: 3px 6px;
-    border-radius: 5px;
-    color: var(--orange);
-    background: rgba(255, 102, 0, 0.14);
-  }
-  .key-mod-amber {
-    color: var(--amber);
-    background: rgba(251, 191, 36, 0.14);
-  }
-
-  footer {
-    padding: 36px 0 48px;
-    text-align: center;
-    font-family: var(--mono);
-    font-size: 0.76rem;
-    color: var(--dim);
-  }
-  footer a { color: var(--muted); text-decoration: none; }
-  footer a:hover { color: var(--text); }
-</style>
+}
+</script>
 </head>
 <body>
 
@@ -365,8 +99,8 @@
     <h2>Device screens</h2>
     <div class="shot-grid">
       <figure class="shot">
-        <img src="images/time-up.png" alt="Time's Up lock screen">
-        <figcaption>TIME'S UP</figcaption>
+        <img src="images/time-up.png" alt="Time&#x27;s Up lock screen">
+        <figcaption>TIME&#x27;S UP</figcaption>
       </figure>
       <figure class="shot">
         <img src="images/bedtime.png" alt="Bedtime lock screen">
@@ -378,7 +112,7 @@
       </figure>
     </div>
   </section>
-    
+
   <section>
     <h2>WiFi Portal screens</h2>
     <div class="portal-grid">
@@ -402,6 +136,7 @@
     <div class="two-col">
       <div class="card">
         <h3>Install (muOS 2606.0+)</h3>
+        <p class="prereq">Requires <a href="https://muos.dev/" target="_blank" rel="noopener">muOS</a> to be installed on your handheld first.</p>
         <ol>
           <li>Copy <code>yasumuOS.muxapp</code> to <code>ARCHIVE/</code> on your SD card.</li>
           <li>On the handheld, open <strong>Archive Manager</strong> and extract it.</li>
@@ -503,7 +238,22 @@
   </section>
 
   <footer>
-    <div style="margin-top:8px; font-size:0.7rem; opacity:0.75;">yasumuOS is an independent third-party project and is not affiliated with or supported by MustardOS (muOS). Nintendo Switch is a trademark of Nintendo.</div>
+    <nav class="lang-nav" aria-label="Language">
+      <a href="./" hreflang="en" lang="en" aria-current="page">English</a>
+      <a href="fr/" hreflang="fr" lang="fr">Français</a>
+      <a href="es/" hreflang="es" lang="es">Español</a>
+      <a href="de/" hreflang="de" lang="de">Deutsch</a>
+      <a href="ja/" hreflang="ja" lang="ja">日本語</a>
+      <a href="zh/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a>
+    </nav>
+    <div class="footer-links">
+      <a href="https://github.com/t0mg/yasumuOS">GitHub</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/t0mg/yasumuOS/releases/latest">Releases</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/t0mg/yasumuOS/issues">Issues</a>
+    </div>
+    <div class="footer-disclaimer">yasumuOS is an independent third-party project and is not affiliated with or supported by MustardOS (muOS). Nintendo Switch is a trademark of Nintendo.</div>
   </footer>
 </div>
 

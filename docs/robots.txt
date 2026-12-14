@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://t0mg.github.io/yasumuOS/sitemap.xml

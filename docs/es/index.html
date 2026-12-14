@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>yasumuOS — Control parental estilo Switch para consolas muOS</title>
+<meta name="description" content="yasumuOS es un launcher minimalista con control parental estilo Switch para consolas retro MustardOS (muOS) como Anbernic RG35XXSP, RG35XX Plus/H y RG40XX.">
+<meta name="google-site-verification" content="nzNlkD3Vkrjtlpp0tpqIlDBbt7abCzCjJD1t4Y1EWaY">
+<link rel="canonical" href="https://t0mg.github.io/yasumuOS/es/">
+<link rel="alternate" hreflang="en" href="https://t0mg.github.io/yasumuOS/">
+<link rel="alternate" hreflang="fr" href="https://t0mg.github.io/yasumuOS/fr/">
+<link rel="alternate" hreflang="es" href="https://t0mg.github.io/yasumuOS/es/">
+<link rel="alternate" hreflang="de" href="https://t0mg.github.io/yasumuOS/de/">
+<link rel="alternate" hreflang="ja" href="https://t0mg.github.io/yasumuOS/ja/">
+<link rel="alternate" hreflang="zh-Hans" href="https://t0mg.github.io/yasumuOS/zh/">
+<link rel="alternate" hreflang="x-default" href="https://t0mg.github.io/yasumuOS/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://t0mg.github.io/yasumuOS/es/">
+<meta property="og:title" content="yasumuOS — Control parental estilo Switch para consolas muOS">
+<meta property="og:description" content="yasumuOS es un launcher minimalista con control parental estilo Switch para consolas retro MustardOS (muOS) como Anbernic RG35XXSP, RG35XX Plus/H y RG40XX.">
+<meta property="og:image" content="https://t0mg.github.io/yasumuOS/images/es/launcher.png">
+<meta property="og:locale" content="es_ES">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='13' fill='%23090B10'/%3E%3Cpolygon points='49,14 39,14 29,34 36,36' fill='%23FBBF24'/%3E%3Cpolygon points='15,14 25,14 36,34 28,37' fill='%23FF6600'/%3E%3Crect x='27.5' y='31' width='9' height='20' rx='4' fill='%23FF6600'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "yasumuOS",
+  "description": "yasumuOS es un launcher minimalista con control parental estilo Switch para consolas retro MustardOS (muOS) como Anbernic RG35XXSP, RG35XX Plus/H y RG40XX.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "MustardOS (muOS), Linux ARM64",
+  "inLanguage": "es",
+  "url": "https://t0mg.github.io/yasumuOS/es/",
+  "downloadUrl": "https://github.com/t0mg/yasumuOS/releases/latest",
+  "screenshot": "https://t0mg.github.io/yasumuOS/images/es/launcher.png",
+  "license": "https://opensource.org/licenses/MIT",
+  "sameAs": "https://github.com/t0mg/yasumuOS",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  }
+}
+</script>
+</head>
+<body>
+
+<a href="https://github.com/t0mg/yasumuOS" class="github-corner" aria-label="Ver código fuente en GitHub">
+  <svg width="72" height="72" viewBox="0 0 250 250" aria-hidden="true">
+    <path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z"></path>
+    <path d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2" fill="currentColor" style="transform-origin: 130px 106px;" class="octo-arm"></path>
+    <path d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z" fill="currentColor" class="octo-body"></path>
+  </svg>
+</a>
+
+<div class="wrap">
+  <header>
+    <h1 class="wordmark"><span class="yasu">yasu</span><span class="muos">muOS</span></h1>
+    <p class="tagline">Launcher minimalista con control parental estilo Switch para consolas portátiles de emulación retro.</p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://github.com/t0mg/yasumuOS/releases/latest">Descargar .muxapp</a>
+      <a class="btn btn-secondary" href="#install">Guía de instalación</a>
+    </div>
+    <figure class="hero-shot">
+      <img src="../images/es/launcher.png" alt="Launcher yasumuOS con carátulas de juegos y tiempo de juego restante">
+    </figure>
+  </header>
+
+  <section>
+    <h2>Características</h2>
+    <div class="features">
+      <div class="card c-orange">
+        <h3>Límites de tiempo</h3>
+        <p>Horario nocturno configurable y límites diarios por día. Avisos a los 5 min y 1 min en pantalla y con sonido. Guardado automático al salir.</p>
+      </div>
+      <div class="card c-emerald">
+        <h3>Portal Web integrado</h3>
+        <p>Portal protegido con PIN por Wi-Fi de casa o punto de acceso local con códigos QR. Consulta estadísticas y gestiónalo todo desde tu móvil.</p>
+      </div>
+      <div class="card c-amber">
+        <h3>Gestión de juegos</h3>
+        <p>Aprueba y renombra juegos, sube ROMs, descarga carátulas, explora y exporta capturas de pantalla, todo sin sacar la tarjeta SD.</p>
+      </div>
+      <div class="card c-indigo">
+        <h3>Fácil de configurar, difícil de burlar</h3>
+        <p>Instalación reversible en un clic, seis idiomas compatibles (EN, FR, DE, ES, JP, ZH). Estado firmado con HMAC y protección contra retroceso del reloj RTC.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Pantallas de la consola</h2>
+    <div class="shot-grid">
+      <figure class="shot">
+        <img src="../images/es/time-up.png" alt="Pantalla de bloqueo Tiempo agotado">
+        <figcaption>TIEMPO AGOTADO</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="../images/es/bedtime.png" alt="Pantalla de bloqueo Hora de dormir">
+        <figcaption>HORARIO NOCTURNO</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="../images/es/portal-qr.png" alt="Pantalla QR del Portal Web en la consola">
+        <figcaption>PORTAL QR WI-FI LOCAL</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Pantallas del Portal Wi-Fi</h2>
+    <div class="portal-grid">
+      <figure class="shot">
+        <img src="../images/es/web-overview.png" alt="Pestaña Resumen del Portal Web">
+        <figcaption>PESTAÑA RESUMEN</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="../images/es/web-games.png" alt="Pestaña Juegos del Portal Web">
+        <figcaption>PESTAÑA JUEGOS</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="../images/es/web-schedule.png" alt="Pestaña Horarios del Portal Web">
+        <figcaption>PESTAÑA HORARIOS</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Instalación y desinstalación</h2>
+    <div class="two-col">
+      <div class="card">
+        <h3>Instalar (muOS 2606.0+)</h3>
+        <p class="prereq">Requiere tener instalado <a href="https://muos.dev/" target="_blank" rel="noopener">muOS</a> previamente en tu consola.</p>
+        <ol>
+          <li>Copia <code>yasumuOS.muxapp</code> en <code>ARCHIVE/</code> de tu tarjeta SD.</li>
+          <li>En la consola, abre <strong>Archive Manager</strong> y extráelo.</li>
+          <li>Abre <strong>Applications → yasumuOS</strong> para instalar y reiniciar.</li>
+        </ol>
+        <p class="note">Diseñado para consolas Allwinner H700 640×480 con Wi-Fi (RG35XXSP, RG35XX Plus/H, RG40XX H/V — probado en RG35XXSP). El primer inicio abre el Portal Web automáticamente.</p>
+      </div>
+      <div class="card">
+        <h3>Desinstalar</h3>
+        <ol>
+          <li>Pulsa <strong>SELECT</strong> en la consola para abrir el Portal Web.</li>
+          <li>Abre <strong>Sistema → Desinstalar yasumuOS</strong> y confirma.</li>
+        </ol>
+        <p class="note">Restaura la interfaz y la pantalla de inicio originales de muOS, elimina yasumuOS y reinicia automáticamente. Tus ROMs, partidas y carátulas quedan intactas.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="controls">
+    <h2>Controles en juego y de la consola</h2>
+    <div class="controls-grid">
+      <div class="card control-card">
+        <div class="combo" aria-label="Doble pulsación en MENU">
+          <span class="key key-pill">MENU</span>
+          <span class="key-mod">×2</span>
+        </div>
+        <div>
+          <h3>Guardar y salir al Launcher</h3>
+          <p>Guarda automáticamente tu partida (retomando justo donde lo dejaste la próxima vez) y vuelve al launcher. A diferencia de Nintendo Switch, el tiempo de juego <strong>no</strong> se descuenta mientras estás en el launcher.</p>
+        </div>
+      </div>
+
+      <div class="card control-card">
+        <div class="combo" aria-label="Cerrar tapa o pulsar POWER">
+          <span class="key key-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+            TAPA
+          </span>
+          <span class="key-sep">/</span>
+          <span class="key key-pill">POWER</span>
+        </div>
+        <div>
+          <h3>Suspender y pausar el tiempo</h3>
+          <p>Cerrar la tapa (o pulsar <strong>POWER</strong> en consolas que no son plegables) pone la consola en suspensión y pausa la cuenta atrás hasta que vuelvas a jugar.</p>
+        </div>
+      </div>
+
+      <div class="card control-card">
+        <div class="combo" aria-label="MENU más VOL+ o VOL-">
+          <span class="key key-pill">MENU</span>
+          <span class="key-sep">+</span>
+          <span class="key key-pill">VOL +</span>
+          <span class="key-sep">/</span>
+          <span class="key key-pill">VOL −</span>
+        </div>
+        <div>
+          <h3>Brillo de pantalla</h3>
+          <p>Mantén <strong>MENU</strong> y pulsa <strong>VOL +</strong> o <strong>VOL −</strong> para ajustar el brillo en juego o en el launcher sin salir.</p>
+        </div>
+      </div>
+
+      <div class="card control-card">
+        <div class="combo" aria-label="Mantener L2 para rebobinar o R2 para avance rápido">
+          <span class="key-mod key-mod-amber">MANTENER</span>
+          <span class="key key-shoulder">L2</span>
+          <span class="key-sep">/</span>
+          <span class="key key-shoulder">R2</span>
+        </div>
+        <div>
+          <h3>Rebobinar y avance rápido</h3>
+          <p>Mantén <strong>L2</strong> para rebobinar o <strong>R2</strong> para avance rápido en sistemas clásicos que no usan esos gatillos (GB, GBC, GBA, NES, SNES, Mega Drive, SMS/GG, PCE, PICO-8). El resto de atajos de RetroArch permanecen bloqueados.</p>
+        </div>
+      </div>
+
+      <div class="card control-card">
+        <div class="combo" aria-label="L2 más R2 más X">
+          <span class="key key-shoulder">L2</span>
+          <span class="key-sep">+</span>
+          <span class="key key-shoulder">R2</span>
+          <span class="key-sep">+</span>
+          <span class="key key-round">X</span>
+        </div>
+        <div>
+          <h3>Capturar pantalla</h3>
+          <p>Guarda una captura de la pantalla actual en la tarjeta SD. Explora, descarga o elimina capturas en cualquier momento desde el Portal Web en <strong>Juegos → Capturas</strong>.</p>
+        </div>
+      </div>
+
+      <div class="card control-card">
+        <div class="combo" aria-label="SELECT desde el launcher o la pantalla de bloqueo">
+          <span class="key key-pill">SELECT</span>
+        </div>
+        <div>
+          <h3>Portal Web parental</h3>
+          <p>Desde el launcher o la pantalla de bloqueo, pulsa <strong>SELECT</strong> e introduce tu PIN de 4 dígitos para abrir el código QR del Portal Web en tu Wi-Fi de casa o punto de acceso local.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <nav class="lang-nav" aria-label="Idioma">
+      <a href="../" hreflang="en" lang="en">English</a>
+      <a href="../fr/" hreflang="fr" lang="fr">Français</a>
+      <a href="./" hreflang="es" lang="es" aria-current="page">Español</a>
+      <a href="../de/" hreflang="de" lang="de">Deutsch</a>
+      <a href="../ja/" hreflang="ja" lang="ja">日本語</a>
+      <a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a>
+    </nav>
+    <div class="footer-links">
+      <a href="https://github.com/t0mg/yasumuOS">GitHub</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/t0mg/yasumuOS/releases/latest">Versiones</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/t0mg/yasumuOS/issues">Incidencias</a>
+    </div>
+    <div class="footer-disclaimer">yasumuOS es un proyecto independiente de terceros y no está afiliado ni cuenta con soporte de MustardOS (muOS). Nintendo Switch es una marca registrada de Nintendo.</div>
+  </footer>
+</div>
+
+<script defer src="https://t0mg-pages.tom-1bb.workers.dev/c.js" data-project="yasumuos" data-page="home-es"></script>
+</body>
+</html>

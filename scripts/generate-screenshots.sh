@@ -1,15 +1,30 @@
 #!/usr/bin/env bash
-# Generates 640x480 PNG screenshots of every yasumuOS launcher UI screen in English (en/)
-# and French (fr/), plus full-page screenshots of the Parent Portal Web UI (web/).
+# Generates 640x480 PNG screenshots of every yasumuOS launcher UI screen across all supported
+# languages (en, fr, es, de, ja, zh), plus 430x900 screenshots of the Parent Portal Web UI (web/).
+# Pass --docs to also copy the 7 showcase screenshots per language into docs/images/.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT_DIR="${1:-${ROOT_DIR}/ui-review}"
+cd "$ROOT_DIR"
+
+SYNC_DOCS=0
+OUT_DIR=""
+for arg in "$@"; do
+    case "$arg" in
+        --docs) SYNC_DOCS=1 ;;
+        *) OUT_DIR="$arg" ;;
+    esac
+done
+OUT_DIR="${OUT_DIR:-${ROOT_DIR}/ui-review}"
+LANGS="${LANGS:-en fr es de ja zh}"
 QUOS_BIN="${ROOT_DIR}/target/release/yasumu"
 
 cargo build --release --offline --manifest-path "${ROOT_DIR}/Cargo.toml"
 
-mkdir -p "${OUT_DIR}/en" "${OUT_DIR}/fr" "${OUT_DIR}/web"
+mkdir -p "${OUT_DIR}/web"
+for lang in $LANGS; do
+    mkdir -p "${OUT_DIR}/${lang}"
+done
 TMP_DIR="$(mktemp -d)"
 cleanup() {
     if [ -n "${DAEMON_PID:-}" ]; then
@@ -277,8 +292,27 @@ EOF
     "$QUOS_BIN" --dev --data-dir "$data_dir" launcher --script "${TMP_DIR}/shutdown_${lang}.script"
 }
 
-capture_language_set "en" 18081
-capture_language_set "fr" 18082
+PORT=18081
+for lang in $LANGS; do
+    capture_language_set "$lang" "$PORT"
+    PORT=$((PORT + 1))
+
+    if [ "$SYNC_DOCS" -eq 1 ]; then
+        if [ "$lang" = "en" ]; then
+            DOC_IMG_DIR="${ROOT_DIR}/docs/images"
+        else
+            DOC_IMG_DIR="${ROOT_DIR}/docs/images/${lang}"
+        fi
+        mkdir -p "$DOC_IMG_DIR"
+        cp -f "${OUT_DIR}/${lang}/01_game_list_boxart.png" "${DOC_IMG_DIR}/launcher.png"
+        cp -f "${OUT_DIR}/${lang}/06_lock_quota_reached.png" "${DOC_IMG_DIR}/time-up.png"
+        cp -f "${OUT_DIR}/${lang}/07_lock_bedtime.png" "${DOC_IMG_DIR}/bedtime.png"
+        cp -f "${OUT_DIR}/${lang}/05_parent_portal_ap_qr.png" "${DOC_IMG_DIR}/portal-qr.png"
+        cp -f "${OUT_DIR}/web/portal_${lang}_overview.png" "${DOC_IMG_DIR}/web-overview.png"
+        cp -f "${OUT_DIR}/web/portal_${lang}_games.png" "${DOC_IMG_DIR}/web-games.png"
+        cp -f "${OUT_DIR}/web/portal_${lang}_schedule.png" "${DOC_IMG_DIR}/web-schedule.png"
+    fi
+done
 
 echo "Generated UI review screenshots in ${OUT_DIR}:"
 find "$OUT_DIR" -type f -name '*.png' | sort

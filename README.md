@@ -2,7 +2,9 @@
 
 > **Minimalist launcher with Switch-style parental controls for retro emulation handhelds.**
 
-Built for **640×480 Wi-Fi handhelds** running **MustardOS (muOS)** (Anbernic H700 family: RG35XXSP, RG35XX Plus, RG35XX H, RG40XX H, RG40XX V — tested on RG35XXSP). *yasumu* (休む) — take a break.
+**[yasumuOS Website & Docs](https://t0mg.github.io/yasumuOS/)** · **[Latest Release](https://github.com/t0mg/yasumuOS/releases/latest)**
+
+Built for **640×480 Wi-Fi handhelds** running **[MustardOS (muOS)](https://muos.dev/)** (Anbernic H700 family: RG35XXSP, RG35XX Plus, RG35XX H, RG40XX H, RG40XX V — tested on RG35XXSP). *yasumu* (休む) — take a break.
 
 | Launcher | Time's Up | Web Portal (On-Device QR) |
 | :---: | :---: | :---: |

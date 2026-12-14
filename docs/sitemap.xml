@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://t0mg.github.io/yasumuOS/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://t0mg.github.io/yasumuOS/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://t0mg.github.io/yasumuOS/fr/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://t0mg.github.io/yasumuOS/es/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://t0mg.github.io/yasumuOS/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://t0mg.github.io/yasumuOS/ja/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://t0mg.github.io/yasumuOS/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://t0mg.github.io/yasumuOS/"/>
+  </url>
+  <url>
+    <loc>https://t0mg.github.io/yasumuOS/fr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://t0mg.github.io/yasumuOS/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://t0mg.github.io/yasumuOS/fr/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://t0mg.github.io/yasumuOS/es/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://t0mg.github.io/yasumuOS/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://t0mg.github.io/yasumuOS/ja/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://t0mg.github.io/yasumuOS/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://t0mg.github.io/yasumuOS/"/>
+  </url>
+  <url>
+    <loc>https://t0mg.github.io/yasumuOS/es/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://t0mg.github.io/yasumuOS/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://t0mg.github.io/yasumuOS/fr/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://t0mg.github.io/yasumuOS/es/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://t0mg.github.io/yasumuOS/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://t0mg.github.io/yasumuOS/ja/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://t0mg.github.io/yasumuOS/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://t0mg.github.io/yasumuOS/"/>
+  </url>
+  <url>
+    <loc>https://t0mg.github.io/yasumuOS/de/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://t0mg.github.io/yasumuOS/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://t0mg.github.io/yasumuOS/fr/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://t0mg.github.io/yasumuOS/es/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://t0mg.github.io/yasumuOS/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://t0mg.github.io/yasumuOS/ja/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://t0mg.github.io/yasumuOS/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://t0mg.github.io/yasumuOS/"/>
+  </url>
+  <url>
+    <loc>https://t0mg.github.io/yasumuOS/ja/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://t0mg.github.io/yasumuOS/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://t0mg.github.io/yasumuOS/fr/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://t0mg.github.io/yasumuOS/es/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://t0mg.github.io/yasumuOS/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://t0mg.github.io/yasumuOS/ja/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://t0mg.github.io/yasumuOS/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://t0mg.github.io/yasumuOS/"/>
+  </url>
+  <url>
+    <loc>https://t0mg.github.io/yasumuOS/zh/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://t0mg.github.io/yasumuOS/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://t0mg.github.io/yasumuOS/fr/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://t0mg.github.io/yasumuOS/es/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://t0mg.github.io/yasumuOS/de/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://t0mg.github.io/yasumuOS/ja/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://t0mg.github.io/yasumuOS/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://t0mg.github.io/yasumuOS/"/>
+  </url>
+</urlset>
