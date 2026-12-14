@@ -422,3 +422,97 @@ fn test_e2e_portal_ota_update_check_and_install_flow() {
     stop_flag.store(true, Ordering::Relaxed);
     daemon_thread.join().unwrap();
 }
+
+#[test]
+fn test_e2e_portal_cover_view_and_delete() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data_dir = tmp.path().join("data");
+    let roms_dir = tmp.path().join("ROMS");
+    let gba_dir = roms_dir.join("GBA");
+    let imgs_dir = gba_dir.join("Imgs");
+    fs::create_dir_all(&imgs_dir).unwrap();
+
+    fs::write(gba_dir.join("Pokemon Emerald (USA).gba"), b"gba-rom").unwrap();
+    let cover_path = imgs_dir.join("Pokemon Emerald (USA).png");
+    let mut box_img = image::RgbaImage::new(16, 16);
+    for px in box_img.pixels_mut() {
+        *px = image::Rgba([255, 102, 0, 255]);
+    }
+    box_img.save(&cover_path).unwrap();
+
+    let socket_path = data_dir.join("yasumu.sock");
+    let portal_addr = free_local_port();
+    let udp_addr = free_local_port();
+
+    let cfg = DaemonConfig {
+        data_dir: data_dir.clone(),
+        socket_path: socket_path.clone(),
+        rom_roots: vec![roms_dir.clone()],
+        catalogue_roots: vec![],
+        retroarch_udp: udp_addr,
+        portal_bind: portal_addr,
+        dev_mode: true,
+        scan_proc_for_retroarch: false,
+        start_portal_on_boot: true,
+    };
+
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    let stop_clone = stop_flag.clone();
+    let daemon_thread = thread::spawn(move || {
+        run_daemon(cfg, Some(stop_clone)).unwrap();
+    });
+
+    for _ in 0..50 {
+        if socket_path.exists() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+    thread::sleep(Duration::from_millis(50));
+
+    let cover_url = "/api/cover?id=GBA%2FPokemon%20Emerald%20(USA).gba";
+
+    // 1. GET /api/cover returns PNG bytes
+    let mut stream = TcpStream::connect(portal_addr).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(3)))
+        .unwrap();
+    write!(
+        stream,
+        "GET {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
+        cover_url, portal_addr
+    )
+    .unwrap();
+    let mut raw_resp = Vec::new();
+    stream.read_to_end(&mut raw_resp).unwrap();
+    let split_pos = raw_resp
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .expect("HTTP header separator");
+    let hdr_str = String::from_utf8_lossy(&raw_resp[..split_pos]);
+    let png_body = &raw_resp[split_pos + 4..];
+    assert!(hdr_str.starts_with("HTTP/1.1 200"), "hdr: {}", hdr_str);
+    assert!(
+        hdr_str.to_ascii_lowercase().contains("image/png"),
+        "hdr: {}",
+        hdr_str
+    );
+    assert!(png_body.starts_with(b"\x89PNG\r\n\x1a\n"));
+
+    // 2. DELETE /api/cover removes file and returns box_art_path: null
+    let (code_del, _, body_del) = raw_http_request(portal_addr, "DELETE", cover_url, None);
+    assert_eq!(code_del, 200, "body: {}", body_del);
+    let parsed_del: serde_json::Value = serde_json::from_str(&body_del).unwrap();
+    assert_eq!(parsed_del["ok"], serde_json::json!(true));
+    assert!(parsed_del["box_art_path"].is_null());
+    assert!(!cover_path.exists(), "cover file should be deleted on disk");
+
+    // 3. Subsequent GET and DELETE return 404
+    let (code_get_after, _, _) = raw_http_request(portal_addr, "GET", cover_url, None);
+    assert_eq!(code_get_after, 404);
+    let (code_del_after, _, _) = raw_http_request(portal_addr, "DELETE", cover_url, None);
+    assert_eq!(code_del_after, 404);
+
+    stop_flag.store(true, Ordering::Relaxed);
+    daemon_thread.join().unwrap();
+}

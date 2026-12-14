@@ -157,7 +157,9 @@ fn main() -> Result<()> {
             let cfg = yasumu::state::ParentalConfig::default();
             let games = yasumu::roms::scan_roms(&[roms_dir], &cfg, &[]);
             println!("Scanning {} ROM(s) for missing covers...", games.len());
-            let report = yasumu::scraper::scrape_missing_covers(&games);
+            let cache_dir = std::env::temp_dir().join("yasumu-scraper-cache");
+            let report =
+                yasumu::scraper::scrape_missing_covers_with_cache(&games, Some(&cache_dir));
             for line in &report.details {
                 println!("  {}", line);
             }

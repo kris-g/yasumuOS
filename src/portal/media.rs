@@ -1,6 +1,7 @@
-//! ROM upload and paginated on-device screenshot endpoints.
+//! ROM upload, box art cover management, and paginated on-device screenshot endpoints.
 
 use super::{PortalStateResponse, ScreenshotEntry, ScreenshotsPageResponse, SharedCtx};
+use crate::roms::{find_box_art, scan_roms};
 use crate::state::GameRule;
 use axum::{
     body::Bytes,
@@ -314,5 +315,129 @@ pub(super) async fn handle_get_screenshot(
         bytes,
     )
         .into_response()
+}
+
+#[derive(Deserialize)]
+pub(super) struct CoverQuery {
+    id: String,
+}
+
+#[derive(Deserialize)]
+pub(super) struct ScrapeSingleCoverRequest {
+    id: String,
+    custom_title: Option<String>,
+}
+
+pub(super) async fn handle_get_cover(
+    State(ctx): State<SharedCtx>,
+    Query(q): Query<CoverQuery>,
+) -> Response {
+    let art_path = {
+        let mut guard = ctx.lock().unwrap();
+        guard.touch_activity();
+        let games = scan_roms(&guard.rom_roots, &guard.store.config, &guard.catalogue_roots);
+        games
+            .into_iter()
+            .find(|g| g.id == q.id)
+            .and_then(|g| g.box_art_path)
+    };
+    let Some(path) = art_path else {
+        return (StatusCode::NOT_FOUND, "Cover not found").into_response();
+    };
+    let Ok(bytes) = std::fs::read(&path) else {
+        return (StatusCode::NOT_FOUND, "Cover not found").into_response();
+    };
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "image/png".to_string()),
+            (header::CACHE_CONTROL, "no-store".to_string()),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
+pub(super) async fn handle_delete_cover(
+    State(ctx): State<SharedCtx>,
+    Query(q): Query<CoverQuery>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let (game, catalogue_roots) = {
+        let mut guard = ctx.lock().unwrap();
+        guard.touch_activity();
+        let games = scan_roms(&guard.rom_roots, &guard.store.config, &guard.catalogue_roots);
+        let found = games
+            .into_iter()
+            .find(|g| g.id == q.id)
+            .ok_or_else(|| (StatusCode::NOT_FOUND, "Game not found".to_string()))?;
+        (found, guard.catalogue_roots.clone())
+    };
+    let Some(art_path) = game.box_art_path else {
+        return Err((StatusCode::NOT_FOUND, "Cover not found".to_string()));
+    };
+    std::fs::remove_file(&art_path)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let rom_path = std::path::Path::new(&game.rom_path);
+    let stem = rom_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    let remaining = find_box_art(rom_path, stem, &catalogue_roots);
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "box_art_path": remaining
+    })))
+}
+
+pub(super) async fn handle_scrape_single_cover(
+    State(ctx): State<SharedCtx>,
+    Json(req): Json<ScrapeSingleCoverRequest>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let (mut game, cache_dir) = {
+        let mut guard = ctx.lock().unwrap();
+        guard.touch_activity();
+        let games = scan_roms(&guard.rom_roots, &guard.store.config, &guard.catalogue_roots);
+        let found = games
+            .into_iter()
+            .find(|g| g.id == req.id)
+            .ok_or_else(|| (StatusCode::NOT_FOUND, "Game not found".to_string()))?;
+        let cache_dir = guard.store.data_dir.join("scraper-cache");
+        (found, cache_dir)
+    };
+
+    if let Some(custom) = req.custom_title {
+        let trimmed = custom.trim().to_string();
+        if trimmed.is_empty() {
+            game.custom_title = None;
+            game.display_title = game.default_title.clone();
+        } else {
+            game.custom_title = Some(trimmed.clone());
+            game.display_title = trimmed;
+        }
+    }
+
+    let result = tokio::task::spawn_blocking(move || {
+        crate::scraper::scrape_cover_for_game_with_cache(&game, Some(&cache_dir))
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    {
+        let mut guard = ctx.lock().unwrap();
+        guard.touch_activity();
+    }
+
+    match result {
+        Ok(path) => Ok(Json(serde_json::json!({
+            "ok": true,
+            "box_art_path": path.to_string_lossy().to_string()
+        }))),
+        Err(err) => Ok(Json(serde_json::json!({
+            "ok": false,
+            "box_art_path": null,
+            "error": err
+        }))),
+    }
 }
 

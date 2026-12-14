@@ -100,6 +100,7 @@ impl LauncherApp {
                 self.should_exit = true;
             }
             if matches!(self.screen, UiScreen::ParentPortal) && !st.portal_active {
+                self.box_art_cache.clear();
                 self.screen = UiScreen::MainOrLock;
             }
             if was_unlocked && st.lock_status != LockStatus::Unlocked {
@@ -313,6 +314,7 @@ impl LauncherApp {
                     {
                         self.status = status;
                     }
+                    self.box_art_cache.clear();
                     self.screen = UiScreen::MainOrLock;
                 }
                 InputAction::ActionY => {

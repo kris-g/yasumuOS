@@ -5,6 +5,24 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, SystemTime};
+
+/// How long a cached `Named_Boxarts` index file on disk stays fresh (7 days).
+const INDEX_CACHE_TTL: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+#[derive(Debug, Clone)]
+struct IndexedEntry {
+    filename: String,
+    tokens: HashSet<String>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct MatchCandidate<'a> {
+    filename: &'a str,
+    sim: f32,
+    score: f32,
+    matched_tokens: usize,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScrapeReport {
@@ -155,51 +173,52 @@ fn normalized_tokens(raw: &str) -> Vec<String> {
         .collect()
 }
 
-/// Builds normalized query token sets from the game's title, including French->English Pokemon variants.
-fn query_token_variants(game: &DiscoveredGame) -> Vec<HashSet<String>> {
-    let mut raw_variants = Vec::new();
-    let title = game.display_title.trim();
-    if !title.is_empty() {
-        raw_variants.push(title.to_string());
-    }
-    if game.default_title != title && !game.default_title.trim().is_empty() {
-        raw_variants.push(game.default_title.trim().to_string());
+/// Builds normalized query token sets for a single title string, including French->English Pokemon variants.
+fn title_token_variants(title: &str) -> Vec<HashSet<String>> {
+    let trimmed = title.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
     }
 
-    // Add French -> English Pokemon color mappings so French ROMs also match (USA, Europe) box art
-    let mut extra = Vec::new();
-    for v in &raw_variants {
-        let low = fold_accents_lower(v);
-        if low.contains("pokemon") {
-            let replacements = [
-                ("emeraude", "emerald"),
-                ("cristal", "crystal"),
-                ("rouge", "red"),
-                ("bleue", "blue"),
-                ("bleu", "blue"),
-                ("jaune", "yellow"),
-                ("or", "gold"),
-                ("argent", "silver"),
-                ("rubis", "ruby"),
-                ("saphir", "sapphire"),
-                ("rouge feu", "fire red"),
-                ("vert feuille", "leaf green"),
-            ];
-            let mut translated = low.clone();
-            for (fr, en) in replacements {
-                // Replace whole word boundaries cleanly
-                let padded = format!(" {} ", translated.replace(['-', '_', '.', '(', ')'], " "));
-                let needle = format!(" {} ", fr);
-                if padded.contains(&needle) {
-                    translated = padded.replace(&needle, &format!(" {} ", en));
-                }
-            }
-            if translated != low {
-                extra.push(translated);
+    let mut raw_variants = vec![trimmed.to_string()];
+
+    // Add French -> English Pokemon color mappings so French ROMs also match (USA, Europe) box art.
+    // Multi-word mappings must run before single-word mappings (e.g. "rouge feu" before "rouge").
+    let low = fold_accents_lower(trimmed);
+    if low.contains("pokemon") {
+        const REPLACEMENTS: &[(&str, &str)] = &[
+            ("rouge feu", "firered"),
+            ("vert feuille", "leafgreen"),
+            ("fire red", "firered"),
+            ("leaf green", "leafgreen"),
+            ("heart gold", "heartgold"),
+            ("soul silver", "soulsilver"),
+            ("emeraude", "emerald"),
+            ("cristal", "crystal"),
+            ("rouge", "red"),
+            ("bleue", "blue"),
+            ("bleu", "blue"),
+            ("jaune", "yellow"),
+            ("or", "gold"),
+            ("argent", "silver"),
+            ("rubis", "ruby"),
+            ("saphir", "sapphire"),
+            ("diamant", "diamond"),
+            ("perle", "pearl"),
+            ("platine", "platinum"),
+        ];
+        let mut translated = low.clone();
+        for (fr, en) in REPLACEMENTS {
+            let padded = format!(" {} ", translated.replace(['-', '_', '.', '(', ')'], " "));
+            let needle = format!(" {} ", fr);
+            if padded.contains(&needle) {
+                translated = padded.replace(&needle, &format!(" {} ", en));
             }
         }
+        if translated != low {
+            raw_variants.push(translated);
+        }
     }
-    raw_variants.extend(extra);
 
     let mut out = Vec::new();
     for v in raw_variants {
@@ -211,10 +230,28 @@ fn query_token_variants(game: &DiscoveredGame) -> Vec<HashSet<String>> {
     out
 }
 
+/// Returns whether the ROM filename or title indicates a French release.
+fn rom_prefers_france(game: &DiscoveredGame) -> bool {
+    let filename = Path::new(&game.rom_path)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    let hay = format!(
+        "{} {} {}",
+        fold_accents_lower(filename),
+        fold_accents_lower(&game.default_title),
+        fold_accents_lower(&game.display_title),
+    );
+    hay.contains("france")
+        || hay.contains("(fr)")
+        || hay.contains("(fr,")
+        || hay.contains(",fr)")
+}
+
 /// Region tie-breaker bonus (higher = preferred when title match score is equal).
 fn region_preference(filename: &str, prefer_france: bool) -> f32 {
     let low = filename.to_ascii_lowercase();
-    if prefer_france && low.contains("(france)") {
+    let mut bonus = if prefer_france && low.contains("(france)") {
         0.08
     } else if low.contains("(usa, europe)") {
         0.06
@@ -230,10 +267,24 @@ fn region_preference(filename: &str, prefer_france: bool) -> f32 {
         -0.05
     } else {
         0.0
+    };
+    if low.contains("(alternate")
+        || low.contains("(beta")
+        || low.contains("(proto")
+        || low.contains("(demo")
+        || low.contains("(kiosk")
+        || low.contains("(sample")
+        || low.contains("(hack")
+        || low.contains("[hack")
+    {
+        bonus -= 0.02;
     }
+    bonus
 }
 
-/// Parses `Named_Boxarts/*.png` filenames out of a GitHub recursive tree API JSON response.
+/// Parses `.png` filenames out of a GitHub tree API JSON response.
+/// Supports both the focused `master:Named_Boxarts` tree (plain filenames) and
+/// legacy `master?recursive=1` responses (`Named_Boxarts/*.png`).
 fn parse_github_tree_json(json_str: &str) -> Vec<String> {
     #[derive(Deserialize)]
     struct TreeEntry {
@@ -250,12 +301,161 @@ fn parse_github_tree_json(json_str: &str) -> Vec<String> {
         .tree
         .into_iter()
         .filter_map(|e| {
-            e.path
-                .strip_prefix("Named_Boxarts/")
-                .filter(|name| name.ends_with(".png") && !name.contains('/'))
-                .map(|name| name.to_string())
+            let name = if e.path.contains('/') {
+                e.path.strip_prefix("Named_Boxarts/")?
+            } else {
+                e.path.as_str()
+            };
+            if name.ends_with(".png") && !name.contains('/') {
+                Some(name.to_string())
+            } else {
+                None
+            }
         })
         .collect()
+}
+
+fn build_indexed_entries(filenames: Vec<String>) -> Vec<IndexedEntry> {
+    filenames
+        .into_iter()
+        .filter_map(|filename| {
+            let stem = filename.strip_suffix(".png").unwrap_or(&filename);
+            let tokens: HashSet<String> = normalized_tokens(stem).into_iter().collect();
+            if tokens.is_empty() {
+                None
+            } else {
+                Some(IndexedEntry { filename, tokens })
+            }
+        })
+        .collect()
+}
+
+fn best_match_for_queries<'a>(
+    queries: &[HashSet<String>],
+    entries: &'a [IndexedEntry],
+    prefer_france: bool,
+) -> Option<MatchCandidate<'a>> {
+    if queries.is_empty() || entries.is_empty() {
+        return None;
+    }
+
+    let mut best: Option<MatchCandidate<'a>> = None;
+
+    for entry in entries {
+        let mut best_sim = 0.0f32;
+        let mut best_matched_tokens = 0usize;
+
+        for q in queries {
+            let inter_count = q.intersection(&entry.tokens).count();
+            if inter_count == 0 {
+                continue;
+            }
+            let inter = inter_count as f32;
+            let union = q.union(&entry.tokens).count() as f32;
+            let jaccard = inter / union;
+            // Recall of query tokens helps when Libretro adds extra subtitle words like "Special Pikachu Edition"
+            let recall = inter / (q.len() as f32);
+            let precision = inter / (entry.tokens.len() as f32);
+            let sim = jaccard * 0.55 + recall * 0.30 + precision * 0.15;
+
+            // Single-token queries (e.g. "Zelda" or "Pokemon") must match nearly exactly
+            // so they don't falsely grab unrelated 2-word games like "Zelda II" or "Pokemon Pinball".
+            let min_sim = if q.len() == 1 { 0.85 } else { 0.65 };
+            if sim >= min_sim && (sim > best_sim || (sim == best_sim && inter_count > best_matched_tokens)) {
+                best_sim = sim;
+                best_matched_tokens = inter_count;
+            }
+        }
+
+        if best_sim > 0.0 {
+            let score = best_sim + region_preference(&entry.filename, prefer_france);
+            let is_better = match best {
+                None => true,
+                Some(prev) => score > prev.score,
+            };
+            if is_better {
+                best = Some(MatchCandidate {
+                    filename: entry.filename.as_str(),
+                    sim: best_sim,
+                    score,
+                    matched_tokens: best_matched_tokens,
+                });
+            }
+        }
+    }
+
+    best
+}
+
+/// Returns ordered candidate `.png` filenames for `game` in `entries`.
+/// Evaluates the edited title (`custom_title`) and original title (`default_title` / ROM stem)
+/// separately so editing a title to a custom nickname cleanly falls back to the original title,
+/// while renaming a messy ROM filename to a real title still wins.
+fn find_match_candidates_in_indexed<'a>(
+    game: &DiscoveredGame,
+    entries: &'a [IndexedEntry],
+) -> Vec<&'a str> {
+    if entries.is_empty() {
+        return Vec::new();
+    }
+
+    let prefer_france = rom_prefers_france(game);
+
+    let default_title = if !game.default_title.trim().is_empty() {
+        game.default_title.trim().to_string()
+    } else {
+        Path::new(&game.rom_path)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    };
+
+    let custom_title = game
+        .custom_title
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            let disp = game.display_title.trim();
+            if !disp.is_empty() && disp != default_title {
+                Some(disp)
+            } else {
+                None
+            }
+        });
+
+    let default_queries = title_token_variants(&default_title);
+    let default_match = best_match_for_queries(&default_queries, entries, prefer_france);
+
+    let Some(custom) = custom_title else {
+        return default_match.into_iter().map(|m| m.filename).collect();
+    };
+
+    let custom_queries = title_token_variants(custom);
+    let custom_match = best_match_for_queries(&custom_queries, entries, prefer_france);
+
+    match (custom_match, default_match) {
+        (Some(cm), Some(dm)) => {
+            if cm.filename == dm.filename {
+                vec![cm.filename]
+            } else {
+                // Prefer the original title when it is clearly a stronger or more specific match
+                // (e.g. ROM "Tetris DX" shortened to "Tetris", or "Pokemon Emerald" shortened to "Pokemon").
+                let default_clearly_better = dm.score > cm.score + 0.02
+                    || ((dm.sim - cm.sim).abs() <= 0.02 && dm.matched_tokens > cm.matched_tokens);
+                if default_clearly_better {
+                    vec![dm.filename, cm.filename]
+                } else {
+                    vec![cm.filename, dm.filename]
+                }
+            }
+        }
+        (Some(cm), None) => vec![cm.filename],
+        (None, Some(dm)) => vec![dm.filename],
+        (None, None) => Vec::new(),
+    }
 }
 
 /// Finds the best-matching `.png` filename from a Libretro directory index using normalized token overlap.
@@ -263,65 +463,68 @@ pub fn find_best_match_in_index<'a>(
     game: &DiscoveredGame,
     index: &'a [String],
 ) -> Option<&'a str> {
-    let queries = query_token_variants(game);
-    if queries.is_empty() || index.is_empty() {
-        return None;
-    }
-
-    let prefer_france = fold_accents_lower(&game.default_title).contains("france")
-        || fold_accents_lower(&game.display_title).contains("france");
-
-    let mut best_name: Option<&'a str> = None;
-    let mut best_score = 0.0f32;
-
-    for entry in index {
-        let stem = entry.strip_suffix(".png").unwrap_or(entry);
-        let entry_tokens: HashSet<String> = normalized_tokens(stem).into_iter().collect();
-        if entry_tokens.is_empty() {
-            continue;
-        }
-
-        let mut max_sim = 0.0f32;
-        for q in &queries {
-            let inter = q.intersection(&entry_tokens).count() as f32;
-            if inter == 0.0 {
-                continue;
-            }
-            let union = q.union(&entry_tokens).count() as f32;
-            let jaccard = inter / union;
-            // Recall of query tokens helps when Libretro adds extra subtitle words like "Special Pikachu Edition"
-            let recall = inter / (q.len() as f32);
-            let precision = inter / (entry_tokens.len() as f32);
-            let sim = jaccard * 0.55 + recall * 0.30 + precision * 0.15;
-            if sim > max_sim {
-                max_sim = sim;
-            }
-        }
-
-        // Require a strong title match so we never attach an unrelated game's box art
-        if max_sim >= 0.65 {
-            let score = max_sim + region_preference(entry, prefer_france);
-            if score > best_score {
-                best_score = score;
-                best_name = Some(entry.as_str());
-            }
-        }
-    }
-
-    best_name
+    let entries = build_indexed_entries(index.to_vec());
+    let chosen = find_match_candidates_in_indexed(game, &entries)
+        .into_iter()
+        .next()?
+        .to_string();
+    index.iter().find(|s| s.as_str() == chosen).map(|s| s.as_str())
 }
 
-/// Fetches and caches the `Named_Boxarts/` filename listing from `libretro-thumbnails` on GitHub.
-fn fetch_system_index<'a>(
-    repo_name: &'static str,
-    cache: &'a mut HashMap<&'static str, Vec<String>>,
-) -> &'a [String] {
-    if !cache.contains_key(repo_name) {
-        let url = format!(
-            "https://api.github.com/repos/libretro-thumbnails/{}/git/trees/master?recursive=1",
-            repo_name
-        );
-        let entries = match Command::new("curl")
+fn read_disk_index_cache(cache_dir: &Path, repo_name: &str) -> Option<Vec<String>> {
+    let path = cache_dir.join(format!("{}.txt", repo_name));
+    let meta = fs::metadata(&path).ok()?;
+    let modified = meta.modified().ok()?;
+    let age = SystemTime::now().duration_since(modified).ok()?;
+    if age > INDEX_CACHE_TTL {
+        return None;
+    }
+    let content = fs::read_to_string(&path).ok()?;
+    let lines: Vec<String> = content
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(|l| l.to_string())
+        .collect();
+    if lines.is_empty() {
+        None
+    } else {
+        Some(lines)
+    }
+}
+
+fn write_disk_index_cache(cache_dir: &Path, repo_name: &str, entries: &[String]) {
+    if entries.is_empty() {
+        return;
+    }
+    if fs::create_dir_all(cache_dir).is_err() {
+        return;
+    }
+    let final_path = cache_dir.join(format!("{}.txt", repo_name));
+    let tmp_path = cache_dir.join(format!(".{}.txt.tmp", repo_name));
+    let body = entries.join("\n");
+    if fs::write(&tmp_path, body).is_ok() {
+        let _ = fs::rename(&tmp_path, &final_path);
+    }
+}
+
+fn curl_github_json(url: &str) -> std::io::Result<std::process::Output> {
+    let out = Command::new("curl")
+        .args([
+            "-fsSL",
+            "--compressed",
+            "--max-time",
+            "20",
+            "-H",
+            "User-Agent: yasumuOS/0.1",
+            "-H",
+            "Accept: application/vnd.github+json",
+            url,
+        ])
+        .output()?;
+    // Exit code 2 indicates an unsupported option (e.g. curl built without zlib for --compressed).
+    if !out.status.success() && out.status.code() == Some(2) {
+        return Command::new("curl")
             .args([
                 "-fsSL",
                 "--max-time",
@@ -330,35 +533,65 @@ fn fetch_system_index<'a>(
                 "User-Agent: yasumuOS/0.1",
                 "-H",
                 "Accept: application/vnd.github+json",
-                &url,
+                url,
             ])
-            .output()
+            .output();
+    }
+    Ok(out)
+}
+
+/// Fetches and caches the `Named_Boxarts/` filename listing from `libretro-thumbnails` on GitHub.
+fn fetch_system_index<'a>(
+    repo_name: &'static str,
+    cache: &'a mut HashMap<&'static str, Vec<IndexedEntry>>,
+    cache_dir: Option<&Path>,
+) -> &'a [IndexedEntry] {
+    if !cache.contains_key(repo_name) {
+        let filenames = if let Some(cached) =
+            cache_dir.and_then(|dir| read_disk_index_cache(dir, repo_name))
         {
-            Ok(out) if out.status.success() => {
-                let body = String::from_utf8_lossy(&out.stdout);
-                let list = parse_github_tree_json(&body);
-                eprintln!(
-                    "[yasumu-scraper] indexed {} box arts from {}",
-                    list.len(),
-                    repo_name
-                );
-                list
+            eprintln!(
+                "[yasumu-scraper] loaded {} cached box arts for {}",
+                cached.len(),
+                repo_name
+            );
+            cached
+        } else {
+            let url = format!(
+                "https://api.github.com/repos/libretro-thumbnails/{}/git/trees/master:Named_Boxarts",
+                repo_name
+            );
+            let fetched = match curl_github_json(&url) {
+                Ok(out) if out.status.success() => {
+                    let body = String::from_utf8_lossy(&out.stdout);
+                    let list = parse_github_tree_json(&body);
+                    eprintln!(
+                        "[yasumu-scraper] indexed {} box arts from {}",
+                        list.len(),
+                        repo_name
+                    );
+                    list
+                }
+                Ok(out) => {
+                    eprintln!(
+                        "[yasumu-scraper] index fetch failed for {} (status={}): {}",
+                        repo_name,
+                        out.status,
+                        String::from_utf8_lossy(&out.stderr).trim()
+                    );
+                    Vec::new()
+                }
+                Err(e) => {
+                    eprintln!("[yasumu-scraper] curl spawn failed for {}: {}", repo_name, e);
+                    Vec::new()
+                }
+            };
+            if let Some(dir) = cache_dir {
+                write_disk_index_cache(dir, repo_name, &fetched);
             }
-            Ok(out) => {
-                eprintln!(
-                    "[yasumu-scraper] index fetch failed for {} (status={}): {}",
-                    repo_name,
-                    out.status,
-                    String::from_utf8_lossy(&out.stderr).trim()
-                );
-                Vec::new()
-            }
-            Err(e) => {
-                eprintln!("[yasumu-scraper] curl spawn failed for {}: {}", repo_name, e);
-                Vec::new()
-            }
+            fetched
         };
-        cache.insert(repo_name, entries);
+        cache.insert(repo_name, build_indexed_entries(filenames));
     }
     cache.get(repo_name).map(|v| v.as_slice()).unwrap_or(&[])
 }
@@ -444,13 +677,22 @@ fn download_cover_once(
 
 /// Attempts to download and resize box art for a single game into `<rom_dir>/Imgs/<stem>.png`.
 pub fn scrape_cover_for_game(game: &DiscoveredGame) -> Result<PathBuf, String> {
+    scrape_cover_for_game_with_cache(game, None)
+}
+
+/// Attempts to download and resize box art for a single game, reusing a disk index cache when provided.
+pub fn scrape_cover_for_game_with_cache(
+    game: &DiscoveredGame,
+    cache_dir: Option<&Path>,
+) -> Result<PathBuf, String> {
     let mut cache = HashMap::new();
-    scrape_cover_with_cache(game, &mut cache)
+    scrape_cover_with_cache(game, &mut cache, cache_dir)
 }
 
 fn scrape_cover_with_cache(
     game: &DiscoveredGame,
-    index_cache: &mut HashMap<&'static str, Vec<String>>,
+    index_cache: &mut HashMap<&'static str, Vec<IndexedEntry>>,
+    cache_dir: Option<&Path>,
 ) -> Result<PathBuf, String> {
     let repo_name = libretro_repo_name(&game.system_badge)
         .ok_or_else(|| format!("unsupported system {}", game.system_badge))?;
@@ -480,14 +722,17 @@ fn scrape_cover_with_cache(
     }
 
     for repo in repos {
-        let matched = {
-            let idx = fetch_system_index(repo, index_cache);
-            find_best_match_in_index(game, idx).map(|s| s.to_string())
+        let candidates: Vec<String> = {
+            let idx = fetch_system_index(repo, index_cache, cache_dir);
+            find_match_candidates_in_indexed(game, idx)
+                .into_iter()
+                .map(|s| s.to_string())
+                .collect()
         };
-        if let Some(remote_png) = matched {
+        for remote_png in candidates {
             eprintln!(
-                "[yasumu-scraper] matched '{}' -> {}/{}",
-                game.display_title, repo, remote_png
+                "[yasumu-scraper] matched '{}' (orig='{}') -> {}/{}",
+                game.display_title, game.default_title, repo, remote_png
             );
             if download_and_resize_cover(repo, &remote_png, &tmp_path, &dest_path) {
                 return Ok(dest_path);
@@ -502,18 +747,26 @@ fn scrape_cover_with_cache(
 /// Scrapes missing covers for all provided games (skips games that already have `box_art_path`).
 /// Fetches each Libretro system's `Named_Boxarts/` index once and matches titles fuzzily.
 pub fn scrape_missing_covers(games: &[DiscoveredGame]) -> ScrapeReport {
+    scrape_missing_covers_with_cache(games, None)
+}
+
+/// Scrapes missing covers for all provided games, reusing a disk index cache in `cache_dir`.
+pub fn scrape_missing_covers_with_cache(
+    games: &[DiscoveredGame],
+    cache_dir: Option<&Path>,
+) -> ScrapeReport {
     let mut downloaded = 0usize;
     let mut skipped = 0usize;
     let mut failed = 0usize;
     let mut details = Vec::new();
-    let mut index_cache: HashMap<&'static str, Vec<String>> = HashMap::new();
+    let mut index_cache: HashMap<&'static str, Vec<IndexedEntry>> = HashMap::new();
 
     for game in games {
         if game.box_art_path.is_some() {
             skipped += 1;
             continue;
         }
-        match scrape_cover_with_cache(game, &mut index_cache) {
+        match scrape_cover_with_cache(game, &mut index_cache, cache_dir) {
             Ok(_) => {
                 downloaded += 1;
                 details.push(format!("OK: {}", game.display_title));
@@ -610,6 +863,7 @@ mod tests {
 
     #[test]
     fn test_parse_github_tree_json() {
+        // Legacy recursive tree response
         let json = r#"{
             "tree": [
                 {"path": "README.md"},
@@ -625,6 +879,123 @@ mod tests {
                 "Super Mario World (USA).png",
                 "Pokemon - Emerald Version (USA, Europe).png"
             ]
+        );
+
+        // Focused master:Named_Boxarts tree response (direct filenames)
+        let direct_json = r#"{
+            "tree": [
+                {"path": "Super Mario World (USA).png"},
+                {"path": "Pokemon - FireRed Version (USA, Europe).png"},
+                {"path": "subdir/ignored.png"},
+                {"path": "README.md"}
+            ]
+        }"#;
+        let parsed_direct = parse_github_tree_json(direct_json);
+        assert_eq!(
+            parsed_direct,
+            vec![
+                "Super Mario World (USA).png",
+                "Pokemon - FireRed Version (USA, Europe).png"
+            ]
+        );
+    }
+
+    #[test]
+    fn test_edited_title_falls_back_to_original_title() {
+        let index = vec![
+            "Pokemon (USA).png".to_string(),
+            "Pokemon - Emerald Version (USA, Europe).png".to_string(),
+            "Pokemon - FireRed Version (USA, Europe).png".to_string(),
+            "Pokemon - LeafGreen Version (USA, Europe).png".to_string(),
+            "Pokemon - Pinball (USA).png".to_string(),
+            "Legend of Zelda, The - Link's Awakening DX (France) (SGB Enhanced).png".to_string(),
+            "Legend of Zelda, The - Link's Awakening DX (USA, Europe).png".to_string(),
+            "Zelda II (USA).png".to_string(),
+            "Tetris (World).png".to_string(),
+            "Tetris DX (World).png".to_string(),
+            "Super Mario Land (World).png".to_string(),
+            "Super Mario Land 2 - 6 Golden Coins (USA, Europe).png".to_string(),
+            "Super Mario World (USA).png".to_string(),
+        ];
+
+        // 1. Custom nickname with no match falls back to original title
+        let mut g1 = fake_game("Pokemon - Emerald Version", "GBA");
+        g1.custom_title = Some("Le jeu d'Arthur".to_string());
+        g1.display_title = "Le jeu d'Arthur".to_string();
+        assert_eq!(
+            find_best_match_in_index(&g1, &index),
+            Some("Pokemon - Emerald Version (USA, Europe).png")
+        );
+
+        // 2. Shortened custom title "Zelda" doesn't falsely match "Zelda II", falls back to Link's Awakening DX (France) via rom_path
+        let mut g2 = fake_game("Legend of Zelda, The - Link's Awakening DX", "GBC");
+        g2.rom_path = "/roms/GBC/Legend of Zelda, The - Link's Awakening DX (France).gbc".to_string();
+        g2.custom_title = Some("Zelda".to_string());
+        g2.display_title = "Zelda".to_string();
+        assert_eq!(
+            find_best_match_in_index(&g2, &index),
+            Some("Legend of Zelda, The - Link's Awakening DX (France) (SGB Enhanced).png")
+        );
+
+        // 3. Shortened custom title "Pokemon" doesn't hijack "Pokemon - Emerald Version" with generic "Pokemon (USA).png"
+        let mut g3 = fake_game("Pokemon - Emerald Version", "GBA");
+        g3.custom_title = Some("Pokemon".to_string());
+        g3.display_title = "Pokemon".to_string();
+        assert_eq!(
+            find_best_match_in_index(&g3, &index),
+            Some("Pokemon - Emerald Version (USA, Europe).png")
+        );
+
+        // 4. Shortened custom title "Tetris" doesn't hijack "Tetris DX" with "Tetris (World).png"
+        let mut g4 = fake_game("Tetris DX", "GBC");
+        g4.custom_title = Some("Tetris".to_string());
+        g4.display_title = "Tetris".to_string();
+        assert_eq!(
+            find_best_match_in_index(&g4, &index),
+            Some("Tetris DX (World).png")
+        );
+
+        // 5. Shortened custom title "Super Mario Land" doesn't hijack "Super Mario Land 2 - 6 Golden Coins"
+        let mut g5 = fake_game("Super Mario Land 2 - 6 Golden Coins", "GB");
+        g5.custom_title = Some("Super Mario Land".to_string());
+        g5.display_title = "Super Mario Land".to_string();
+        assert_eq!(
+            find_best_match_in_index(&g5, &index),
+            Some("Super Mario Land 2 - 6 Golden Coins (USA, Europe).png")
+        );
+
+        // 6. Cryptic ROM filename fixed via custom title uses custom title
+        let mut g6 = fake_game("smw_v2", "SNES");
+        g6.custom_title = Some("Super Mario World".to_string());
+        g6.display_title = "Super Mario World".to_string();
+        assert_eq!(
+            find_best_match_in_index(&g6, &index),
+            Some("Super Mario World (USA).png")
+        );
+
+        // 7. French multi-word Pokemon versions ("Rouge Feu", "Vert Feuille") map properly to FireRed / LeafGreen
+        assert_eq!(
+            find_best_match_in_index(&fake_game("Pokemon - Version Rouge Feu", "GBA"), &index),
+            Some("Pokemon - FireRed Version (USA, Europe).png")
+        );
+        assert_eq!(
+            find_best_match_in_index(&fake_game("Pokemon - Version Vert Feuille", "GBA"), &index),
+            Some("Pokemon - LeafGreen Version (USA, Europe).png")
+        );
+    }
+
+    #[test]
+    fn test_disk_index_cache_roundtrip() {
+        let tmp = tempfile::tempdir().unwrap();
+        let entries = vec![
+            "Super Mario World (USA).png".to_string(),
+            "Tetris (World).png".to_string(),
+        ];
+        assert_eq!(read_disk_index_cache(tmp.path(), "Test_Repo"), None);
+        write_disk_index_cache(tmp.path(), "Test_Repo", &entries);
+        assert_eq!(
+            read_disk_index_cache(tmp.path(), "Test_Repo"),
+            Some(entries)
         );
     }
 }

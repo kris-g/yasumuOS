@@ -474,6 +474,42 @@
   }
   .game-extra.open { display: grid; }
   .game-extra input { font-size: 12px; padding: 8px 10px; }
+  .game-cover-row {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--canvas);
+    border-radius: 9px;
+    padding: 8px 10px;
+  }
+  .game-cover-preview {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    text-decoration: none;
+    color: var(--text-sec);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .game-cover-preview:hover { color: var(--text); }
+  .game-cover-thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
+    object-fit: contain;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+  .game-cover-empty {
+    font-size: 12px;
+    color: var(--dim);
+  }
+  .btn-danger {
+    color: var(--rose);
+  }
 
   /* Matte Pill Switch */
   .switch {

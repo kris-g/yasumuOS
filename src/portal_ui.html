@@ -269,6 +269,7 @@
 let appState = /*__INITIAL_STATE__*/null;
 let activeTab = 'overview';
 let expandedGames = {};
+let coverCacheBust = 1;
 let updateInfo = null;
 let updateStatus = { stage: 'idle', target_version: null, error: null };
 let updatePollTimer = null;
@@ -468,10 +469,36 @@ function renderGames() {
     return;
   }
 
+  const isHomeWifi = appState.portal_mode === 'home_wifi';
+
   appState.games.forEach((g, idx) => {
     const hay = (g.display_title + ' ' + g.id + ' ' + g.system_badge).toLowerCase();
     if (query && !hay.includes(query)) return;
     const isOpen = !!expandedGames[g.id];
+
+    let extraHtml = '';
+    if (isOpen) {
+      const coverUrl = `/api/cover?id=${encodeURIComponent(g.id)}&v=${coverCacheBust}`;
+      const coverRowHtml = g.box_art_path
+        ? `
+          <a class="game-cover-preview" href="${coverUrl}" target="_blank" rel="noopener">
+            <img class="game-cover-thumb" src="${coverUrl}" alt="${escapeHtml(g.display_title)}">
+            <span>${escapeHtml(d.cover_view)}</span>
+          </a>
+          <button class="btn-keycap btn-sm btn-danger" onclick="deleteGameCover(${idx})">${escapeHtml(d.btn_delete_cover)}</button>
+        `
+        : `
+          <span class="game-cover-empty">${escapeHtml(d.cover_missing)}</span>
+          <button class="btn-keycap btn-sm" ${isHomeWifi ? '' : 'disabled'} onclick="scrapeSingleCover(${idx}, this)">${escapeHtml(d.btn_scrape_one)}</button>
+        `;
+      extraHtml = `
+        <div class="game-extra open">
+          <input type="text" placeholder="${escapeHtml(g.default_title)}" value="${escapeHtml(g.custom_title || '')}" oninput="onEditTitle(${idx}, this.value)">
+          <input type="text" placeholder="${escapeHtml(g.core_so)}" value="${escapeHtml(g.core_override || '')}" oninput="onEditCore(${idx}, this.value)">
+          <div class="game-cover-row">${coverRowHtml}</div>
+        </div>
+      `;
+    }
 
     const item = document.createElement('div');
     item.className = 'game-row';
@@ -489,10 +516,7 @@ function renderGames() {
           </label>
         </div>
       </div>
-      <div class="game-extra ${isOpen ? 'open' : ''}">
-        <input type="text" placeholder="${escapeHtml(g.default_title)}" value="${escapeHtml(g.custom_title || '')}" oninput="onEditTitle(${idx}, this.value)">
-        <input type="text" placeholder="${escapeHtml(g.core_so)}" value="${escapeHtml(g.core_override || '')}" oninput="onEditCore(${idx}, this.value)">
-      </div>
+      ${extraHtml}
     `;
     list.appendChild(item);
   });
@@ -615,6 +639,64 @@ async function clearHomeWifi() {
   if (res.ok) { appState = await res.json(); renderAll(); showToast(dict().toast_wifi); }
 }
 
+async function refreshBoxArtPaths() {
+  try {
+    const res = await fetch('/api/state');
+    if (!res.ok || !appState) return;
+    const fresh = await res.json();
+    const byId = new Map((fresh.games || []).map(g => [g.id, g.box_art_path]));
+    appState.games.forEach(g => {
+      if (byId.has(g.id)) g.box_art_path = byId.get(g.id);
+    });
+    coverCacheBust++;
+    renderGames();
+  } catch (_) {}
+}
+
+async function deleteGameCover(idx) {
+  if (!appState || !appState.games[idx]) return;
+  const g = appState.games[idx];
+  const d = dict();
+  const res = await fetch('/api/cover?id=' + encodeURIComponent(g.id), { method: 'DELETE' });
+  if (res.ok) {
+    const data = await res.json();
+    g.box_art_path = data.box_art_path || null;
+    coverCacheBust++;
+    renderGames();
+    showToast(d.toast_cover_deleted);
+  }
+}
+
+async function scrapeSingleCover(idx, btn) {
+  if (!appState || !appState.games[idx]) return;
+  const g = appState.games[idx];
+  const d = dict();
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = d.scrape_one_busy;
+  }
+  try {
+    const res = await fetch('/api/cover/scrape', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: g.id, custom_title: g.custom_title || '' })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.ok && data.box_art_path) {
+        g.box_art_path = data.box_art_path;
+        coverCacheBust++;
+        renderGames();
+        showToast(d.toast_cover_fetched);
+        return;
+      }
+    }
+    showToast(d.toast_cover_missing);
+  } finally {
+    renderGames();
+  }
+}
+
 async function scrapeCovers() {
   const btn = document.getElementById('scrapeBtn');
   const statusEl = document.getElementById('scrapeStatus');
@@ -626,6 +708,7 @@ async function scrapeCovers() {
       const r = await res.json();
       statusEl.textContent = `${r.downloaded} OK · ${r.skipped} existing · ${r.failed} missing`;
       showToast(`${r.downloaded} OK`);
+      await refreshBoxArtPaths();
     }
   } finally {
     btn.disabled = false;

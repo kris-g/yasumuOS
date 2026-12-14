@@ -6,7 +6,10 @@ mod network;
 pub use network::PortalHandle;
 
 use crate::roms::{clean_rom_title, scan_roms, DiscoveredGame};
-use media::{count_screenshots, handle_delete_screenshot, handle_get_screenshot, handle_list_screenshots, handle_upload_rom};
+use media::{
+    count_screenshots, handle_delete_cover, handle_delete_screenshot, handle_get_cover,
+    handle_get_screenshot, handle_list_screenshots, handle_scrape_single_cover, handle_upload_rom,
+};
 use crate::state::{BedtimeConfig, GameRule, LockStatus, StateStore, WeeklyQuotas};
 use crate::time_provider::TimeProvider;
 use crate::updater::{
@@ -241,6 +244,11 @@ pub fn build_portal_router(ctx: SharedCtx) -> Router {
         .route("/api/logging", post(handle_update_logging))
         .route("/api/wifi", post(handle_update_wifi))
         .route("/api/scrape-covers", post(handle_scrape_covers))
+        .route(
+            "/api/cover",
+            get(handle_get_cover).delete(handle_delete_cover),
+        )
+        .route("/api/cover/scrape", post(handle_scrape_single_cover))
         .route(
             "/api/upload-rom",
             post(handle_upload_rom).layer(DefaultBodyLimit::max(64 * 1024 * 1024)),
@@ -480,14 +488,16 @@ async fn handle_update_wifi(
 async fn handle_scrape_covers(
     State(ctx): State<SharedCtx>,
 ) -> Result<Json<crate::scraper::ScrapeReport>, (StatusCode, String)> {
-    let games = {
+    let (games, cache_dir) = {
         let mut guard = ctx.lock().unwrap();
         guard.touch_activity();
-        scan_roms(&guard.rom_roots, &guard.store.config, &guard.catalogue_roots)
+        let games = scan_roms(&guard.rom_roots, &guard.store.config, &guard.catalogue_roots);
+        let cache_dir = guard.store.data_dir.join("scraper-cache");
+        (games, cache_dir)
     };
 
     let report = tokio::task::spawn_blocking(move || {
-        crate::scraper::scrape_missing_covers(&games)
+        crate::scraper::scrape_missing_covers_with_cache(&games, Some(&cache_dir))
     })
     .await
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
