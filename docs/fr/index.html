@@ -60,6 +60,8 @@
   </svg>
 </a>
 
+<a class="lang-suggest" id="lang-suggest" href="#" hidden></a>
+
 <div class="wrap">
   <header>
     <h1 class="wordmark"><span class="yasu">yasu</span><span class="muos">muOS</span></h1>
@@ -257,6 +259,34 @@
   </footer>
 </div>
 
+<script>
+(function () {
+  var current = 'fr';
+  var prefix = '../';
+  var labels = {
+    en: 'View in English \u2192',
+    fr: 'Voir en fran\u00e7ais \u2192',
+    es: 'Ver en espa\u00f1ol \u2192',
+    de: 'Auf Deutsch ansehen \u2192',
+    ja: '\u65e5\u672c\u8a9e\u3067\u8868\u793a \u2192',
+    zh: '\u5207\u6362\u5230\u7b80\u4f53\u4e2d\u6587 \u2192'
+  };
+  var langs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ''];
+  var matched = null;
+  for (var i = 0; i < langs.length; i++) {
+    var base = String(langs[i] || '').toLowerCase().split('-')[0];
+    if (labels[base]) { matched = base; break; }
+  }
+  if (!matched || matched === current) return;
+  var link = document.getElementById('lang-suggest');
+  if (!link) return;
+  link.href = matched === 'en' ? (prefix || './') : (prefix + matched + '/');
+  link.setAttribute('hreflang', matched === 'zh' ? 'zh-Hans' : matched);
+  link.setAttribute('lang', matched === 'zh' ? 'zh-Hans' : matched);
+  link.textContent = labels[matched];
+  link.hidden = false;
+})();
+</script>
 <script defer src="https://t0mg-pages.tom-1bb.workers.dev/c.js" data-project="yasumuos" data-page="home-fr"></script>
 </body>
 </html>

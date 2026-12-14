@@ -201,6 +201,7 @@ def build_outputs(root: Path) -> dict[Path, str]:
         )
 
         context: dict[str, str] = {
+            "locale_code": loc["code"],
             "html_lang": loc["html_lang"],
             "canonical_url": canonical_url(loc),
             "hreflang_links": hreflang_links,
