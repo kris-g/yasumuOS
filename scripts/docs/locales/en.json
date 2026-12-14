@@ -36,7 +36,7 @@
   "install_step_1_html": "Copy <code>yasumuOS.muxapp</code> to <code>ARCHIVE/</code> on your SD card.",
   "install_step_2_html": "On the handheld, open <strong>Archive Manager</strong> and extract it.",
   "install_step_3_html": "Launch <strong>Applications → yasumuOS</strong> to install and reboot.",
-  "install_note": "Built for 640×480 Wi-Fi Allwinner H700 handhelds (RG35XXSP, RG35XX Plus/H, RG40XX H/V — tested on RG35XXSP). First boot opens the Web Portal automatically.",
+  "install_note": "Built for 640×480 Wi-Fi Allwinner H700 handhelds (RG35XXSP, RG35XX Plus/H, RG40XX H/V; tested on RG35XXSP). First boot opens the Web Portal automatically.",
   "uninstall_title": "Uninstall",
   "uninstall_step_1_html": "Press <strong>SELECT</strong> on the handheld to open the Web Portal.",
   "uninstall_step_2_html": "Open <strong>System → Uninstall yasumuOS</strong> and confirm.",

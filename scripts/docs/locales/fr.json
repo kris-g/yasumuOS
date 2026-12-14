@@ -36,7 +36,7 @@
   "install_step_1_html": "Copiez <code>yasumuOS.muxapp</code> dans <code>ARCHIVE/</code> sur votre carte SD.",
   "install_step_2_html": "Sur la console, ouvrez <strong>Archive Manager</strong> et extrayez l'archive.",
   "install_step_3_html": "Lancez <strong>Applications → yasumuOS</strong> pour installer et redémarrer.",
-  "install_note": "Conçu pour les consoles Allwinner H700 640×480 avec Wi-Fi (RG35XXSP, RG35XX Plus/H, RG40XX H/V — testé sur RG35XXSP). Le premier démarrage ouvre automatiquement le Portail Web.",
+  "install_note": "Conçu pour les consoles Allwinner H700 640×480 avec Wi-Fi (RG35XXSP, RG35XX Plus/H, RG40XX H/V ; testé sur RG35XXSP). Le premier démarrage ouvre automatiquement le Portail Web.",
   "uninstall_title": "Désinstaller",
   "uninstall_step_1_html": "Appuyez sur <strong>SELECT</strong> sur la console pour ouvrir le Portail Web.",
   "uninstall_step_2_html": "Ouvrez <strong>Système → Désinstaller yasumuOS</strong> et confirmez.",

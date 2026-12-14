@@ -36,7 +36,7 @@
   "install_step_1_html": "将 <code>yasumuOS.muxapp</code> 复制到 SD 卡的 <code>ARCHIVE/</code> 目录中。",
   "install_step_2_html": "在掌机上打开 <strong>Archive Manager</strong> 并解压该文件。",
   "install_step_3_html": "启动 <strong>Applications → yasumuOS</strong> 完成安装并自动重启。",
-  "install_note": "专为 640×480 带 Wi-Fi 的 Allwinner H700 掌机打造（RG35XXSP、RG35XX Plus/H、RG40XX H/V — 已在 RG35XXSP 上实测）。首次启动会自动打开网页门户。",
+  "install_note": "专为 640×480 带 Wi-Fi 的 Allwinner H700 掌机打造（RG35XXSP、RG35XX Plus/H、RG40XX H/V；已在 RG35XXSP 上实测）。首次启动会自动打开网页门户。",
   "uninstall_title": "卸载",
   "uninstall_step_1_html": "在掌机上按 <strong>SELECT</strong> 打开网页门户。",
   "uninstall_step_2_html": "进入 <strong>系统 → 卸载 yasumuOS</strong> 并确认。",

@@ -36,7 +36,7 @@
   "install_step_1_html": "<code>yasumuOS.muxapp</code> をSDカードの <code>ARCHIVE/</code> フォルダにコピーします。",
   "install_step_2_html": "本体で <strong>Archive Manager</strong> を開き、アーカイブを展開します。",
   "install_step_3_html": "<strong>Applications → yasumuOS</strong> を起動するとインストールされ、再起動します。",
-  "install_note": "640×480 Wi-Fi対応 Allwinner H700 携帯機向け（RG35XXSP、RG35XX Plus/H、RG40XX H/V — RG35XXSPで動作確認済み）。初回起動時は自動でWebポータルが開きます。",
+  "install_note": "640×480 Wi-Fi対応 Allwinner H700 携帯機向け（RG35XXSP、RG35XX Plus/H、RG40XX H/V。RG35XXSPで動作確認済み）。初回起動時は自動でWebポータルが開きます。",
   "uninstall_title": "アンインストール",
   "uninstall_step_1_html": "本体で <strong>SELECT</strong> を押してWebポータルを開きます。",
   "uninstall_step_2_html": "<strong>システム → yasumuOSをアンインストール</strong> を選んで確定します。",

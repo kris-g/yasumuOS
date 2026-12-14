@@ -283,20 +283,25 @@ function dict() {
 
 function updateAmbientGlow() {
   let glow = 'rgba(255, 102, 0, 0.16)';
+  let tint = 'rgba(255, 102, 0, 0.12)';
   let accent = 'var(--orange)';
   let onAccent = '#090B10';
   if (activeTab === 'games') {
     glow = 'rgba(251, 191, 36, 0.15)';
+    tint = 'rgba(251, 191, 36, 0.11)';
     accent = 'var(--amber)';
   } else if (activeTab === 'schedule') {
     glow = 'rgba(129, 140, 248, 0.18)';
+    tint = 'rgba(129, 140, 248, 0.13)';
     accent = 'var(--indigo)';
   } else if (activeTab === 'system') {
     glow = 'rgba(16, 185, 129, 0.16)';
+    tint = 'rgba(16, 185, 129, 0.12)';
     accent = 'var(--emerald)';
     onAccent = '#042F2E';
   }
   document.documentElement.style.setProperty('--glow', glow);
+  document.documentElement.style.setProperty('--tab-tint', tint);
   document.documentElement.style.setProperty('--tab-accent', accent);
   document.documentElement.style.setProperty('--tab-on-accent', onAccent);
 }
@@ -481,11 +486,10 @@ function renderGames() {
       const coverUrl = `/api/cover?id=${encodeURIComponent(g.id)}&v=${coverCacheBust}`;
       const coverRowHtml = g.box_art_path
         ? `
-          <a class="game-cover-preview" href="${coverUrl}" target="_blank" rel="noopener">
+          <a class="game-cover-preview" href="${coverUrl}" target="_blank" rel="noopener" aria-label="${escapeHtml(d.cover_view)}" title="${escapeHtml(d.cover_view)}">
             <img class="game-cover-thumb" src="${coverUrl}" alt="${escapeHtml(g.display_title)}">
-            <span>${escapeHtml(d.cover_view)}</span>
           </a>
-          <button class="btn-keycap btn-sm btn-danger" onclick="deleteGameCover(${idx})">${escapeHtml(d.btn_delete_cover)}</button>
+          <button class="btn-keycap btn-sm" onclick="deleteGameCover(${idx})">${escapeHtml(d.btn_delete_cover)}</button>
         `
         : `
           <span class="game-cover-empty">${escapeHtml(d.cover_missing)}</span>
@@ -657,6 +661,7 @@ async function deleteGameCover(idx) {
   if (!appState || !appState.games[idx]) return;
   const g = appState.games[idx];
   const d = dict();
+  if (!window.confirm(d.confirm_delete_cover)) return;
   const res = await fetch('/api/cover?id=' + encodeURIComponent(g.id), { method: 'DELETE' });
   if (res.ok) {
     const data = await res.json();
@@ -1157,6 +1162,11 @@ function escapeJs(s) {
   const hashTab = (location.hash || '').replace('#', '');
   if (hashTab === 'screenshots') {
     await openScreenshots();
+  } else if (hashTab === 'games:expand') {
+    switchTab('games');
+    if (appState && appState.games && appState.games.length) {
+      expandedGames[appState.games[0].id] = true;
+    }
   } else if (['overview','games','schedule','system'].includes(hashTab)) {
     switchTab(hashTab);
   }

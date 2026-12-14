@@ -271,10 +271,14 @@ PY
         local ff_prof="${TMP_DIR}/ff_profile_${lang}"
         mkdir -p "$ff_prof"
         for tab in overview games schedule system; do
+            local tab_hash="$tab"
+            if [ "$tab" = "games" ]; then
+                tab_hash="games:expand"
+            fi
             firefox --headless --profile "$ff_prof" \
                 --screenshot "${OUT_DIR}/web/portal_${lang}_${tab}.png" \
                 --window-size=430,900 \
-                "http://127.0.0.1:${port}/#${tab}" >/dev/null 2>&1 || true
+                "http://127.0.0.1:${port}/#${tab_hash}" >/dev/null 2>&1 || true
         done
     fi
 

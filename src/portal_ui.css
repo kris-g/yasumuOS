@@ -14,6 +14,7 @@
     --rose: #F43F5E;
     --tab-accent: var(--orange);
     --tab-on-accent: #090B10;
+    --tab-tint: rgba(255, 102, 0, 0.12);
     --glow: rgba(255, 102, 0, 0.16);
     --sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -98,8 +99,8 @@
   #panel-system { --tab-accent: var(--emerald); --tab-on-accent: #042F2E; }
 
   .banner-warn {
-    background: rgba(251, 191, 36, 0.11);
-    color: var(--amber);
+    background: var(--tab-tint);
+    color: var(--tab-accent);
     padding: 12px 14px;
     border-radius: 10px;
     margin-bottom: 20px;
@@ -109,8 +110,8 @@
   }
 
   .banner-update {
-    background: rgba(16, 185, 129, 0.12);
-    color: var(--emerald);
+    background: var(--tab-tint);
+    color: var(--tab-accent);
     padding: 4px 6px 4px 14px;
     border-radius: 10px;
     margin-bottom: 20px;
@@ -133,7 +134,7 @@
   }
   .banner-update-close {
     background: transparent;
-    color: var(--emerald);
+    color: var(--tab-accent);
     font-family: var(--mono);
     font-size: 16px;
     line-height: 1;
@@ -149,12 +150,6 @@
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-  }
-  .update-actions a.btn-keycap {
-    display: inline-flex;
-    align-items: center;
-    text-decoration: none;
-    font-weight: 700;
   }
   .update-error {
     font-size: 12px;
@@ -257,7 +252,7 @@
     color: var(--dim);
   }
 
-  /* Buttons — matte, borderless */
+  /* Buttons — matte, borderless, identical across <button> and <a> */
   button {
     cursor: pointer;
     border: none;
@@ -268,8 +263,22 @@
     font-weight: 700;
     transition: opacity 0.12s;
   }
-  button:active { opacity: 0.78; }
+  button:active, .btn-accent:active, .btn-keycap:active { opacity: 0.78; }
   button:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-accent, .btn-keycap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 16px;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    transition: opacity 0.12s;
+  }
   .btn-accent { background: var(--tab-accent); color: var(--tab-on-accent); }
   .btn-keycap { background: var(--keycap); color: var(--text); }
   .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 8px; }
@@ -281,7 +290,7 @@
     border: none;
     color: var(--text);
     padding: 11px 12px;
-    border-radius: 9px;
+    border-radius: 8px;
     font-family: var(--sans);
     font-size: 14px;
     width: 100%;
@@ -390,13 +399,9 @@
   }
   .shot-actions > * {
     flex: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    text-decoration: none;
-    padding: 6px 4px;
+    border-radius: 8px;
+    padding: 7px 6px;
     font-size: 11px;
-    font-weight: 700;
   }
 
   /* Games List — ultra-clean expandable rows */
@@ -459,7 +464,7 @@
     font-size: 11px;
     font-weight: 700;
     padding: 6px 10px;
-    border-radius: 7px;
+    border-radius: 8px;
   }
   .edit-toggle.open {
     background: var(--tab-accent);
@@ -481,34 +486,28 @@
     justify-content: space-between;
     gap: 10px;
     background: var(--canvas);
-    border-radius: 9px;
+    border-radius: 8px;
     padding: 8px 10px;
   }
   .game-cover-preview {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    min-width: 0;
-    text-decoration: none;
-    color: var(--text-sec);
-    font-size: 12px;
-    font-weight: 600;
+    border-radius: 6px;
+    flex-shrink: 0;
+    transition: opacity 0.12s;
   }
-  .game-cover-preview:hover { color: var(--text); }
+  .game-cover-preview:active { opacity: 0.78; }
   .game-cover-thumb {
     width: 40px;
     height: 40px;
     border-radius: 6px;
     object-fit: contain;
     background: var(--surface);
-    flex-shrink: 0;
+    display: block;
   }
   .game-cover-empty {
     font-size: 12px;
     color: var(--dim);
-  }
-  .btn-danger {
-    color: var(--rose);
   }
 
   /* Matte Pill Switch */
@@ -553,7 +552,7 @@
   }
   .day-cell {
     background: var(--canvas);
-    border-radius: 10px;
+    border-radius: 8px;
     padding: 9px 6px;
     text-align: center;
   }

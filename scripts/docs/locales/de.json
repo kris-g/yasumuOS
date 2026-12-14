@@ -36,7 +36,7 @@
   "install_step_1_html": "Kopiere <code>yasumuOS.muxapp</code> in den Ordner <code>ARCHIVE/</code> auf deiner SD-Karte.",
   "install_step_2_html": "Öffne auf dem Handheld den <strong>Archive Manager</strong> und entpacke die Datei.",
   "install_step_3_html": "Starte <strong>Applications → yasumuOS</strong> zum Installieren und Neustarten.",
-  "install_note": "Entwickelt für 640×480-WLAN-Handhelds mit Allwinner H700 (RG35XXSP, RG35XX Plus/H, RG40XX H/V — getestet auf RG35XXSP). Beim ersten Start öffnet sich das Web-Portal automatisch.",
+  "install_note": "Entwickelt für 640×480-WLAN-Handhelds mit Allwinner H700 (RG35XXSP, RG35XX Plus/H, RG40XX H/V; getestet auf RG35XXSP). Beim ersten Start öffnet sich das Web-Portal automatisch.",
   "uninstall_title": "Deinstallieren",
   "uninstall_step_1_html": "Drücke <strong>SELECT</strong> auf dem Handheld, um das Web-Portal zu öffnen.",
   "uninstall_step_2_html": "Öffne <strong>System → yasumuOS deinstallieren</strong> und bestätige.",
