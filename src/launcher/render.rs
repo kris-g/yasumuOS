@@ -427,40 +427,43 @@ impl LauncherApp {
 
         for (i, &digit) in digits.iter().enumerate() {
             let bx = start_x + (i as f32) * (box_w + gap);
-            let is_active = i == cursor && !is_error;
+            // The selected digit stays marked after a wrong PIN too (in the error colour).
+            let is_active = i == cursor;
 
             self.ui
                 .fill_rounded_rect(bx, box_y, box_w, box_h, 14.0, SURFACE_MATTE, 255);
 
-            if is_error {
+            if is_active {
                 self.ui
-                    .stroke_rounded_rect(bx, box_y, box_w, box_h, 14.0, 1.6, CRIMSON_ROSE, 210);
-            } else if is_active {
+                    .fill_rounded_rect(bx, box_y, box_w, box_h, 14.0, accent, 46);
                 self.ui
-                    .stroke_rounded_rect(bx, box_y, box_w, box_h, 14.0, 2.4, AMBER_GOLD, 255);
+                    .stroke_rounded_rect(bx, box_y, box_w, box_h, 14.0, 3.2, accent, 255);
                 // Crisp vector ▲ and ▼ carets above & below active tumbler
                 let cx = bx + box_w * 0.5;
                 self.ui.fill_triangle(
-                    (cx, box_y - 11.0),
-                    (cx - 6.5, box_y - 3.0),
-                    (cx + 6.5, box_y - 3.0),
-                    AMBER_GOLD,
+                    (cx, box_y - 16.0),
+                    (cx - 9.0, box_y - 5.0),
+                    (cx + 9.0, box_y - 5.0),
+                    accent,
                     255,
                 );
                 self.ui.fill_triangle(
-                    (cx, box_y + box_h + 11.0),
-                    (cx - 6.5, box_y + box_h + 3.0),
-                    (cx + 6.5, box_y + box_h + 3.0),
-                    AMBER_GOLD,
+                    (cx, box_y + box_h + 16.0),
+                    (cx - 9.0, box_y + box_h + 5.0),
+                    (cx + 9.0, box_y + box_h + 5.0),
+                    accent,
                     255,
                 );
+            } else if is_error {
+                self.ui
+                    .stroke_rounded_rect(bx, box_y, box_w, box_h, 14.0, 1.6, CRIMSON_ROSE, 210);
             } else {
                 self.ui
                     .stroke_rounded_rect(bx, box_y, box_w, box_h, 14.0, 1.2, HAIRLINE, 255);
             }
 
             let d_str = digit.to_string();
-            let digit_color = if is_error {
+            let digit_color = if is_error && !is_active {
                 (252, 165, 165)
             } else {
                 TEXT_PRIMARY
