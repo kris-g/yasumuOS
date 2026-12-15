@@ -171,6 +171,9 @@ impl ParentalConfig {
     }
 }
 
+/// How long a wrong PIN counts towards a lockout (10 minutes).
+pub const PIN_FAILURE_MEMORY_SECS: i64 = 600;
+
 /// Signed persistent usage and tamper state (`/opt/parental/usage.json`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UsageState {
@@ -183,6 +186,10 @@ pub struct UsageState {
     pub warned_1m_today: bool,
     pub failed_pin_attempts: u32,
     pub pin_lockout_until: i64,
+    /// When the last wrong PIN was entered; failures older than
+    /// `PIN_FAILURE_MEMORY_SECS` are forgotten.
+    #[serde(default)]
+    pub last_failed_pin_at: i64,
     pub history: BTreeMap<String, u64>,
     #[serde(default)]
     pub game_play_seconds: BTreeMap<String, u64>,
@@ -200,6 +207,7 @@ impl Default for UsageState {
             warned_1m_today: false,
             failed_pin_attempts: 0,
             pin_lockout_until: 0,
+            last_failed_pin_at: 0,
             history: BTreeMap::new(),
             game_play_seconds: BTreeMap::new(),
         }
@@ -674,6 +682,9 @@ impl StateStore {
     /// Verifies the parent PIN with persistent brute-force protection:
     /// - 3 failed attempts -> 60s cooldown
     /// - 5+ failed attempts -> 600s (10m) cooldown
+    ///
+    /// Failures are forgotten once `PIN_FAILURE_MEMORY_SECS` pass without
+    /// another one, so a parent's occasional typo doesn't add up over days.
     pub fn attempt_pin(&mut self, candidate_pin: &str, now_epoch: i64) -> Result<bool, u64> {
         let rem = self.pin_lockout_remaining(now_epoch);
         if rem > 0 {
@@ -686,6 +697,13 @@ impl StateStore {
             let _ = self.save_usage(now_epoch);
             Ok(true)
         } else {
+            // Quiet time counts from the last failure or the end of its lockout,
+            // so sitting out a 10-minute lockout doesn't wipe the count.
+            let quiet_since = self.usage.last_failed_pin_at.max(self.usage.pin_lockout_until);
+            if now_epoch - quiet_since >= PIN_FAILURE_MEMORY_SECS {
+                self.usage.failed_pin_attempts = 0;
+            }
+            self.usage.last_failed_pin_at = now_epoch;
             self.usage.failed_pin_attempts = self.usage.failed_pin_attempts.saturating_add(1);
             let cooldown = if self.usage.failed_pin_attempts >= 5 {
                 600
@@ -863,6 +881,18 @@ mod tests {
         // After 60s cooldown expires, try 2 more wrong attempts -> 5th failure triggers 600s (10m) cooldown
         assert_eq!(store.attempt_pin("3333", t0 + 61), Ok(false));
         assert_eq!(store.attempt_pin("4444", t0 + 62), Err(600));
+
+        // Sitting out the lockout doesn't reset the count: the next miss is 10m again.
+        assert_eq!(store.attempt_pin("8888", t0 + 62 + 600), Err(600));
+
+        // Failures are forgotten after 10 quiet minutes past the lockout: a
+        // single typo later on doesn't trigger a cooldown.
+        let later = t0 + 62 + 600 + 600 + PIN_FAILURE_MEMORY_SECS;
+        assert_eq!(store.attempt_pin("9999", later - 1), Err(600));
+        let later = later - 1 + 600 + PIN_FAILURE_MEMORY_SECS;
+        assert_eq!(store.attempt_pin("5555", later), Ok(false));
+        assert_eq!(store.attempt_pin("6666", later + 5), Ok(false));
+        assert_eq!(store.attempt_pin("7777", later + 10), Err(60));
 
         // Create RESET_PIN file on ROMs partition and reload
         let reset_file = rom_dir.path().join("RESET_PIN");
